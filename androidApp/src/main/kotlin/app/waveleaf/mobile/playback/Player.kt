@@ -1,0 +1,113 @@
+package app.waveleaf.mobile.playback
+
+import androidx.activity.compose.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.unit.dp
+import app.waveleaf.mobile.*
+import app.waveleaf.mobile.library.*
+import app.waveleaf.mobile.ui.*
+
+@Composable
+fun PlayerPage(vm: MusicModel) {
+    val t = vm.transport
+    val song = vm.now
+    val back = { vm.page = Page.Library }
+    BackHandler(onBack = back)
+    if (song == null) {
+        LaunchedEffect(Unit) { back() }
+        return
+    }
+    var lyrics by rememberSaveable { mutableStateOf(false) }
+    var queue by remember { mutableStateOf(false) }
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), vm::importLyrics)
+    val import = {
+        vm.lyricTarget = song.id
+        picker.launch(arrayOf("*/*"))
+    }
+    val elapsed = rememberPlaybackPosition(t)
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        TitleBar("正在播放", back) {
+            Action(Symbol.Import, "导入歌词", onClick = import)
+            Action(Symbol.Queue, "播放队列") { queue = true }
+        }
+        BoxWithConstraints(
+            Modifier.widthIn(max = 1100.dp).fillMaxSize().padding(horizontal = 20.dp)
+        ) {
+            val media: @Composable (Modifier) -> Unit = { modifier ->
+                MediaPanel(modifier, vm, song.id, elapsed, lyrics, { lyrics = it }, import)
+            }
+            if (maxWidth >= 680.dp || (maxWidth >= 480.dp && maxHeight < 480.dp)) {
+                Row(
+                    Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    media(Modifier.weight(1f).fillMaxHeight())
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        TransportControls(vm, song, elapsed)
+                    }
+                }
+            } else {
+                val compact = maxHeight < 460.dp
+                Column(
+                    Modifier.fillMaxSize()
+                        .then(
+                            if (compact) Modifier.verticalScroll(rememberScrollState())
+                            else Modifier
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    media(if (compact) Modifier.height(220.dp) else Modifier.weight(1f))
+                    TransportControls(vm, song, elapsed)
+                }
+            }
+        }
+    }
+    if (queue) QueueSheet(vm) { queue = false }
+}
+
+@Composable
+private fun MediaPanel(
+    modifier: Modifier,
+    vm: MusicModel,
+    id: String,
+    elapsed: State<Long>,
+    lyrics: Boolean,
+    change: (Boolean) -> Unit,
+    import: () -> Unit,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Segments(listOf("封面", "歌词"), if (lyrics) 1 else 0) { change(it == 1) }
+        BoxWithConstraints(
+            Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val size = minOf(maxWidth, maxHeight, 360.dp)
+            Crossfade(lyrics, Modifier.fillMaxSize(), label = "封面与歌词") { visible ->
+                if (visible) {
+                    DisposableEffect(vm) {
+                        vm.showLyrics(true)
+                        onDispose { vm.showLyrics(false) }
+                    }
+                    LyricList(vm.lyrics, elapsed, vm.lyricColor, vm.transport::seek, import)
+                } else
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Crossfade(id, label = "切换封面") { key ->
+                            Cover(key, Modifier.size(size), true)
+                        }
+                    }
+            }
+        }
+    }
+}

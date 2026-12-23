@@ -1,0 +1,259 @@
+import { common, ConfigurationConstant } from '@kit.AbilityKit'
+import { request } from '../common/Core'
+import { Rows } from '../common/Rows'
+import { Action, Header, Segmented, EmptyState } from '../common/Controls'
+import { atomicWrite, choose, read, readOptional } from '../common/Files'
+import { Artwork } from '../music/Artwork'
+import { Line, lines, lyricColor } from '../music/Lines'
+import { localPath, Track } from '../music/Tracks'
+import { session } from '../music/Session'
+
+@Entry
+@Component
+struct Player {
+  private context = this.getUIContext().getHostContext() as common.UIAbilityContext
+  private scroller: Scroller = new Scroller()
+  private dark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK
+  @StorageProp('currentKey') @Watch('changed') current: string = ''
+  @StorageProp('duration') duration: number = 0
+  @StorageProp('playing') playing: boolean = false
+  @StorageProp('elapsed') @Watch('tick') elapsed: number = 0
+  @State wide: boolean = false
+  @State compact: boolean = false
+  @State coverSize: number = 1
+  @State active: number = -1
+  private lyrics = new Rows<Line>()
+  private upcoming = new Rows<Track>()
+  @State lineCount: number = 0
+  @State tab: number = 0
+  @State track: Track = new Track()
+  @State colors: string = ''
+  @State preview: number = -1
+  @State showQueue: boolean = false
+  @State mode: string = ''
+  private modes: string[] = ['order', 'loop', 'one', 'shuffle']
+  private captions: string[] = ['顺序播放', '列表循环', '单曲循环', '随机播放']
+
+  onPageShow(): void {
+    session.observing = true
+    this.mode = session.queue.state.mode
+    try {
+      this.colors = readOptional(this.context.filesDir + '/colors.txt', 96)
+    } catch (e) {
+      this.colors = ''
+    }
+    AppStorage.setOrCreate('elapsed', session.queue.state.position)
+    this.changed()
+  }
+
+  onPageHide(): void {
+    session.observing = false
+    session.savePosition()
+  }
+
+  private changed(): void {
+    const track = session.current()
+    if (!track) {
+      this.getUIContext().getRouter().back()
+      return
+    }
+    this.track = track
+    this.active = -1
+    this.preview = -1
+    this.loadLyrics()
+  }
+
+  private loadLyrics(): void {
+    this.active = -1
+    if (this.tab !== 1) {
+      if (this.lineCount > 0) {
+        this.lyrics.replace([])
+        this.lineCount = 0
+        request('lyrics', '')
+      }
+      return
+    }
+    try {
+      this.lyrics.replace(lines(readOptional(localPath(this.context.filesDir, this.track.key, false), 512 * 1024)))
+      this.lineCount = this.lyrics.totalCount()
+      this.tick()
+    } catch (e) {
+      this.lyrics.replace([])
+      this.lineCount = 0
+    }
+  }
+
+  private tick(): void {
+    if (this.lineCount === 0 || this.tab !== 1) {
+      return
+    }
+    const index = Number(request('index', '', '', this.elapsed))
+    if (index !== this.active) {
+      this.getUIContext().animateTo({ duration: 180 }, () => this.active = index)
+      if (index >= 0) {
+        this.scroller.scrollToIndex(index, true, ScrollAlign.CENTER)
+      }
+    }
+  }
+
+  private async attach(): Promise<void> {
+    const key = this.track.key
+    try {
+      const url = await choose(this.context, '歌词|.lrc,.txt')
+      if (!url) {
+        return
+      }
+      const text = read(url, 512 * 1024)
+      if (lines(text).length === 0) {
+        throw new Error('文件没有歌词')
+      }
+      atomicWrite(localPath(this.context.filesDir, key, false), text)
+    } catch (e) {
+      this.getUIContext().getPromptAction().showToast({ message: '请导入 512 KiB 内的 UTF-8 歌词' })
+    } finally {
+      this.changed()
+    }
+  }
+
+  private options(): MenuElement[] {
+    return this.modes.map((mode: string, index: number): MenuElement => {
+      return { value: this.captions[index], action: () => {
+        session.queue.mode(mode)
+        this.mode = mode
+      } }
+    })
+  }
+
+  @Builder
+  queuePanel() {
+    List({ space: 10 }) {
+      LazyForEach(this.upcoming, (item: Track) => {
+        ListItem() {
+          Text(item.title).fontSize(16).height(52).width('100%').maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .fontColor(item.key === this.current ? $r('app.color.primary') : $r('app.color.ink'))
+            .onClick(() => {
+              session.start(session.order(), item)
+              this.showQueue = false
+            })
+        }
+      }, (item: Track) => item.key)
+    }.width('100%').padding(22)
+  }
+
+  @Builder
+  mediaPanel() {
+    Segmented({ names: ['封面', '歌词'], selected: this.tab, change: (tab: number) => {
+      this.getUIContext().animateTo({ duration: 175, curve: Curve.EaseOut }, () => this.tab = tab)
+      this.loadLyrics()
+    } })
+    if (this.tab === 0) {
+      Column() {
+        ForEach([this.track], (track: Track) => {
+          Column() { Artwork({ track: track }) }.width(this.coverSize)
+        }, (track: Track) => track.key)
+      }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center).clip(true)
+        .onAreaChange((_, area) => {
+          this.coverSize = Math.max(1, Math.min(360, Number(area.height), Number(area.width)))
+        })
+        .transition(TransitionEffect.OPACITY.animation({ duration: 160 }))
+    } else if (this.lineCount === 0) {
+      EmptyState({ title: '还没有歌词', hint: '选择右上角的导入歌词，添加 LRC 或文本文件。' })
+    } else {
+      List({ space: 18, scroller: this.scroller }) {
+        LazyForEach(this.lyrics, (line: Line, index: number) => {
+          ListItem() {
+            Text(line.text).fontSize(19).lineHeight(28).width('100%')
+              .fontWeight(index === this.active ? FontWeight.Bold : FontWeight.Regular)
+              .fontColor(lyricColor(this.colors, this.dark, index === this.active))
+              .onClick(() => {
+                if (line.time >= 0) {
+                  session.seek(line.time)
+                }
+              })
+          }
+        }, (line: Line, index: number) => index + ':' + line.time + ':' + line.text)
+      }.layoutWeight(1).padding(12).scrollBar(BarState.Off)
+        .onAppear(() => {
+          this.active = -1
+          this.tick()
+        })
+        .transition(TransitionEffect.OPACITY.animation({ duration: 160 }))
+    }
+  }
+
+  @Builder
+  playback() {
+    Column({ space: 10 }) {
+      Text(this.track.title).fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).maxLines(1)
+      Text(this.track.artist + ' · ' + this.track.album).fontSize(15).fontColor($r('app.color.sub')).maxLines(1)
+      Row() {
+        Text(request('clock', '', '', this.preview >= 0 ? this.preview : this.elapsed))
+          .fontColor($r('app.color.sub')).fontSize(12)
+        Slider({ value: this.preview >= 0 ? this.preview : this.elapsed, min: 0, max: Math.max(1, this.duration) })
+          .enabled(this.duration > 0).layoutWeight(1).selectedColor($r('app.color.primary'))
+          .onChange((value: number, phase: SliderChangeMode) => {
+            if (phase === SliderChangeMode.End || phase === SliderChangeMode.Click) {
+              session.seek(value)
+              this.preview = -1
+            } else {
+              this.preview = value
+            }
+          })
+        Text(request('clock', '', '', this.duration)).fontSize(12).fontColor($r('app.color.sub'))
+      }.width('100%')
+      Row({ space: 14 }) {
+        Action({ text: '上一首', tap: () => session.advance(false) })
+        Action({ text: this.playing ? '暂停' : '播放', primary: true, tap: () => session.toggle() })
+        Action({ text: '下一首', tap: () => session.advance(true) })
+      }
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.Center }) {
+        Button(this.captions[Math.max(0, this.modes.indexOf(this.mode))]).bindMenu(this.options())
+          .backgroundColor(Color.Transparent).fontColor($r('app.color.sub')).fontSize(14)
+        Action({ text: '播放队列', tap: () => {
+          this.upcoming.replace(session.order())
+          this.showQueue = true
+        } })
+        if (this.colors) {
+          Action({ text: '默认配色', tap: () => {
+            try {
+              atomicWrite(this.context.filesDir + '/colors.txt', '')
+              this.colors = ''
+            } catch (e) {
+              this.getUIContext().getPromptAction().showToast({ message: '配色保存失败' })
+            }
+          } })
+        }
+      }.width('100%')
+    }.width('100%')
+  }
+
+  build() {
+    Column({ space: 12 }) {
+      Header({ title: '正在播放', action: '导入歌词', tap: () => this.attach() })
+      if (this.wide) {
+        Row({ space: 24 }) {
+          Column({ space: 10 }) { this.mediaPanel() }.layoutWeight(1).height('100%')
+          Scroll() { this.playback() }.layoutWeight(1).constraintSize({ maxHeight: '100%' })
+        }.layoutWeight(1).width('100%')
+      } else if (this.compact) {
+        Scroll() {
+          Column({ space: 12 }) {
+            Column({ space: 10 }) { this.mediaPanel() }.height(212).width('100%')
+            this.playback()
+          }.width('100%')
+        }.layoutWeight(1)
+      } else {
+        this.mediaPanel()
+        this.playback()
+      }
+    }.width('100%').height('100%').padding(16).backgroundColor($r('app.color.paper'))
+      .onAreaChange((_, area) => {
+        const width = Number(area.width)
+        const height = Number(area.height)
+        this.wide = width >= 740 || (width >= 600 && height < 580)
+        this.compact = height < 530
+      })
+      .bindSheet($$this.showQueue, this.queuePanel(), { height: SheetSize.MEDIUM, showClose: true })
+  }
+}

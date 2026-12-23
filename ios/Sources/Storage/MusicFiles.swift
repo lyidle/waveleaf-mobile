@@ -1,0 +1,57 @@
+import Foundation
+
+struct QueueSnapshot: Codable, Sendable {
+    var order: [String] = []
+    var current = ""
+    var mode = "order"
+    var position: Int64 = 0
+}
+
+/// Library metadata, queue state and per-track lyrics have separate lifetimes.
+actor MusicFiles {
+    private let library: URL
+    private let queue: URL
+    private let lyricsRoot: URL
+
+    init(root: URL = LocalFiles.support) {
+        library = root.appendingPathComponent("library.plist")
+        queue = root.appendingPathComponent("queue.plist")
+        lyricsRoot = root.appendingPathComponent("lyrics")
+    }
+
+    private func lyricFile(_ id: String) throws -> URL {
+        guard id.utf8.count == 64, id.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+            throw CocoaError(.fileReadInvalidFileName)
+        }
+        return lyricsRoot.appendingPathComponent(id + ".lrc")
+    }
+
+    func load() throws -> ([Track], QueueSnapshot) {
+        let decoder = PropertyListDecoder()
+        guard FileManager.default.fileExists(atPath: library.path) else { return ([], QueueSnapshot()) }
+        let tracks = try decoder.decode([Track].self, from: Data(contentsOf: library))
+        let state = try? decoder.decode(QueueSnapshot.self, from: Data(contentsOf: queue))
+        return (tracks, state ?? QueueSnapshot())
+    }
+
+    func write(_ tracks: [Track]) throws {
+        try LocalFiles.write(PropertyListEncoder().encode(tracks), to: library)
+    }
+
+    func persist(_ state: QueueSnapshot) throws {
+        try LocalFiles.write(PropertyListEncoder().encode(state), to: queue)
+    }
+
+    func lyrics(_ id: String) -> String {
+        (try? LocalFiles.text(at: lyricFile(id), maxBytes: 512 * 1024)) ?? ""
+    }
+
+    func attach(_ file: URL, to id: String) throws -> String {
+        let raw = try LocalFiles.text(at: file, maxBytes: 512 * 1024)
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !raw.utf8.contains(0) else { throw CocoaError(.fileReadCorruptFile) }
+        try LocalFiles.write(Data(raw.utf8), to: lyricFile(id))
+        return raw
+    }
+
+    func detach(_ id: String) { try? FileManager.default.removeItem(at: lyricFile(id)) }
+}

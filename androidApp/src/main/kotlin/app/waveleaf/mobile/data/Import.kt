@@ -82,14 +82,29 @@ class Importer(private val context: Context, private val db: MusicDb) {
     suspend fun folder(tree: Uri): String = access.keep(tree) { scan(tree) }
 
     private suspend fun scan(tree: Uri): String {
-        val stack = ArrayDeque<String>()
+        val stack = ArrayDeque<Pair<String, String>>()
         val seen = mutableSetOf<String>()
-        stack.add(DocumentsContract.getTreeDocumentId(tree))
+        val root = DocumentsContract.getTreeDocumentId(tree)
+        val rootUri = DocumentsContract.buildDocumentUriUsingTree(tree, root)
+        val rootName = runCatching {
+            resolver.query(rootUri, arrayOf(COLUMN_DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        }
+            .getOrNull()
+            .orEmpty()
+            .ifBlank { "本地音乐" }
+        stack.add(root to rootName)
         var total = 0
         var added = 0
         while (stack.isNotEmpty()) {
             currentCoroutineContext().ensureActive()
-            val id = stack.removeLast()
+            val (id, label) = stack.removeLast()
+            val origin =
+                SourceFolder(
+                    documentKey(DocumentsContract.buildDocumentUriUsingTree(tree, id)),
+                    label.take(240),
+                )
             if (!seen.add(id)) continue
             val directory = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
             val audio = mutableMapOf<String, Uri>()
@@ -109,7 +124,7 @@ class Importer(private val context: Context, private val db: MusicDb) {
                         val mime = cursor.getString(2).orEmpty()
                         val uri = DocumentsContract.buildDocumentUriUsingTree(tree, key)
                         when {
-                            mime == MIME_TYPE_DIR -> stack.add(key)
+                            mime == MIME_TYPE_DIR -> stack.add(key to name.ifBlank { label })
                             name.audio || mime.startsWith("audio/") -> audio[name] = uri
                             name.endsWith(".lrc", true) ->
                                 lyrics[name.substringBeforeLast('.')] = uri
@@ -120,9 +135,18 @@ class Importer(private val context: Context, private val db: MusicDb) {
                 currentCoroutineContext().ensureActive()
                 total++
                 val key = documentKey(uri)
-                if (db.contains(key)) continue
+                if (db.contains(key)) {
+                    db.writableDatabase.rememberFolder(key, origin)
+                    continue
+                }
                 val song = runCatching { readSong(uri, name) }.getOrNull() ?: continue
-                if (!db.insert(song, key, tree.toString())) continue
+                val inserted =
+                    db.writableDatabase.atomic {
+                        db.insert(song, key, tree.toString()).also {
+                            if (it) rememberFolder(key, origin)
+                        }
+                    }
+                if (!inserted) continue
                 added++
                 lyrics[name.substringBeforeLast('.')]?.let { file ->
                     runCatching { db.setLyrics(song.id, resolver.readTextFile(file, LYRIC_LIMIT)) }

@@ -15,13 +15,25 @@ import app.waveleaf.mobile.data.Covers
 import app.waveleaf.mobile.ui.*
 
 @Composable
-fun Cover(id: String, modifier: Modifier, large: Boolean = false) {
+fun Cover(
+    id: String,
+    modifier: Modifier,
+    large: Boolean = false,
+    medium: Boolean = false,
+    label: String = id,
+    portrait: Boolean = false,
+    others: List<String> = emptyList(),
+) {
     val app = LocalContext.current.applicationContext
     val colors = MaterialTheme.colorScheme
-    key(id, large) {
+    key(id, large, medium, others) {
         val bitmap by
             produceState<ImageBitmap?>(null) {
-                value = Covers.get(app, id, if (large) 640 else 128)?.asImageBitmap()
+                val pixels = if (large) 640 else if (medium) 320 else 128
+                value =
+                    (Covers.get(app, id, pixels)
+                            ?: others.firstNotNullOfOrNull { Covers.get(app, it, pixels) })
+                        ?.asImageBitmap()
             }
         Box(
             modifier
@@ -34,7 +46,7 @@ fun Cover(id: String, modifier: Modifier, large: Boolean = false) {
             val image = bitmap
             if (image != null)
                 Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Mark(Symbol.Music, colors.primary, if (large) 68 else 22)
+            else Sleeve(label, portrait)
         }
     }
 }

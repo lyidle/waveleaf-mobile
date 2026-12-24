@@ -1,10 +1,14 @@
 import { common } from '@kit.AbilityKit'
 import { Header, Action, EmptyState, Segmented } from '../common/Controls'
 import { atomicWrite } from '../common/Files'
-import { Track, importTracks, load, removeTrack, store } from '../music/Tracks'
+import { Track, importTracks, load, removeTrack, toggleFavorite } from '../music/Tracks'
 import { Collections } from '../music/Collections'
 import { TrackList } from '../music/TrackList'
 import { session } from '../music/Session'
+import { listening, Playlist } from '../music/ListeningData'
+import { PlaylistEditor, Playlists } from '../music/Playlists'
+import { MiniPlayer } from '../music/MiniPlayer'
+import { StatisticsPanel } from '../music/StatisticsPanel'
 
 @Entry
 @Component
@@ -12,27 +16,37 @@ struct Index {
   @StorageProp('uiFont') uiFont: string = ''
   private context = this.getUIContext().getHostContext() as common.UIAbilityContext
   private tracks: Track[] = []
-  @State filtered: Track[] = []
-  @State title: string = ''
   private loaded: boolean = false
+  @State count: number = 0
+  @State filtered: Track[] = []
+  @State lists: Playlist[] = []
   @State tab: number = 0
   @State query: string = ''
   @State busy: boolean = false
+  @State compact: boolean = false
   @State detail: string = ''
-  @State members: Track[] = []
-  @State sheet: boolean = false
-  @StorageProp('playing') playing: boolean = false
+  @State playlist: string = ''
+  private artist: boolean = false
+  @State editor: boolean = false
+  @State statistics: boolean = false
+  private editing: string = ''
+  private adding: string[] = []
+  @State active: Track = new Track()
   @StorageProp('currentKey') @Watch('retitle') current: string = ''
+  @StorageProp('listeningVersion') @Watch('updated') version: number = 0
   @StorageLink('musicIssue') @Watch('issue') message: string = ''
   private pending: number = -1
 
   onPageShow(): void {
+    session.observing = true
     try {
-      if (!this.loaded) {
+      if (!this.loaded || AppStorage.get<boolean>('favoritesChanged')) {
         this.reload()
         this.loaded = true
+        AppStorage.setOrCreate('favoritesChanged', false)
       }
       this.retitle()
+      AppStorage.setOrCreate('elapsed', session.queue.state.position)
       const colors = AppStorage.get<string>('pluginResult')
       if (colors) {
         atomicWrite(this.context.filesDir + '/colors.txt', colors)
@@ -44,12 +58,30 @@ struct Index {
     }
   }
 
+  onPageHide(): void {
+    session.observing = false
+  }
+
+  onBackPress(): boolean {
+    if (!this.detail || this.editor) {
+      return false
+    }
+    this.back()
+    return true
+  }
+
+  private back(): void {
+    this.detail = ''
+    this.playlist = ''
+    this.filter()
+  }
+
   aboutToDisappear(): void {
     clearTimeout(this.pending)
   }
 
   private retitle(): void {
-    this.title = session.current()?.title ?? ''
+    this.active = session.current() ?? new Track()
   }
 
   private toast(value: string): void {
@@ -65,18 +97,41 @@ struct Index {
 
   private reload(): void {
     this.tracks = load(this.context.filesDir)
+    this.count = this.tracks.length
     session.open(this.context, this.tracks)
     this.retitle()
     this.filter()
-    if (this.sheet) {
-      this.members = this.members.map((row: Track) => this.tracks.find((v: Track) => v.key === row.key))
-        .filter((row: Track | undefined) => row !== undefined) as Track[]
+  }
+
+  private updated(): void {
+    if (this.tab >= 4 || this.playlist) {
+      this.filter()
     }
   }
 
   private filter(): void {
+    if (this.playlist) {
+      const item = listening.data.playlists.find((list: Playlist) => list.id === this.playlist)
+      if (item) {
+        this.detail = item.name
+        this.filtered = session.resolve(item.trackIds)
+      } else {
+        this.back()
+      }
+      return
+    }
+    if (this.detail) {
+      this.filtered = this.tracks.filter((row: Track) => (this.artist ? row.artist : row.album) === this.detail)
+      return
+    }
     const key = this.query.toLowerCase().trim()
-    this.filtered = this.tracks.filter((row: Track) => {
+    if (this.tab === 4) {
+      this.lists = listening.data.playlists.filter((list: Playlist) => list.name.toLowerCase().includes(key))
+      this.filtered = []
+      return
+    }
+    const rows = this.tab === 5 ? session.resolve(listening.recentKeys()) : this.tracks
+    this.filtered = rows.filter((row: Track) => {
       return (this.tab !== 3 || row.favorite) &&
         (!key || (row.title + ' ' + row.album + ' ' + row.artist).toLowerCase().includes(key))
     })
@@ -84,8 +139,8 @@ struct Index {
 
   private show(name: string, artist: boolean): void {
     this.detail = name
-    this.members = this.tracks.filter((row: Track) => (artist ? row.artist : row.album) === name)
-    this.sheet = true
+    this.artist = artist
+    this.filter()
   }
 
   private async add(copy: boolean): Promise<void> {
@@ -111,10 +166,10 @@ struct Index {
       return
     }
     try {
-      const index = this.tracks.findIndex((item: Track) => item.key === row.key)
-      this.tracks[index].favorite = !this.tracks[index].favorite
-      store(this.context.filesDir, this.tracks)
-      this.reload()
+      this.tracks = toggleFavorite(this.context.filesDir, row.key)
+      session.update(this.tracks)
+      this.retitle()
+      this.filter()
     } catch (e) {
       this.toast('收藏修改失败')
     }
@@ -129,6 +184,7 @@ struct Index {
         value: '移除', action: () => {
           try {
             removeTrack(this.context.filesDir, row)
+            listening.forgetTrack(row.key)
             session.drop(row)
             this.reload()
           } catch (e) {
@@ -139,69 +195,159 @@ struct Index {
     })
   }
 
+  private edit(id: string, tracks: Track[]): void {
+    this.editing = id
+    this.adding = tracks.map((row: Track) => row.key)
+    this.editor = true
+  }
+
+  private deleteList(): void {
+    const id = this.playlist
+    this.getUIContext().showAlertDialog({
+      title: '删除「' + this.detail + '」？', message: '仅删除歌单，音乐库和原文件会保留。',
+      primaryButton: { value: '取消', action: () => {} },
+      secondaryButton: { value: '删除', action: () => { listening.deleteList(id) } }
+    })
+  }
+
   private actions(row: Track): MenuElement[] {
-    return [
+    const items: MenuElement[] = [
       { value: row.favorite ? '取消收藏' : '收藏', action: () => this.favorite(row) },
       { value: '下一首播放', action: () => session.later(row) },
-      { value: '查看专辑', action: () => this.show(row.album, false) },
-      { value: '查看歌手', action: () => this.show(row.artist, true) },
-      { value: '从音乐库移除', action: () => this.remove(row) }
+      { value: '加入歌单', action: () => this.edit('', [row]) }
     ]
+    const id = this.playlist
+    if (id) {
+      if (this.filtered[0]?.key !== row.key) {
+        items.push({ value: '上移', action: () => listening.move(id, row.key, -1) })
+      }
+      if (this.filtered[this.filtered.length - 1]?.key !== row.key) {
+        items.push({ value: '下移', action: () => listening.move(id, row.key, 1) })
+      }
+      items.push({ value: '从歌单移除', action: () => listening.remove(id, row.key) })
+    } else {
+      if (!this.detail) {
+        items.push({ value: '查看专辑', action: () => this.show(row.album, false) })
+        items.push({ value: '查看歌手', action: () => this.show(row.artist, true) })
+      }
+      items.push({ value: '从音乐库移除', action: () => this.remove(row) })
+    }
+    return items
   }
 
   @Builder
-  collection() {
-    Column({ space: 14 }) {
-      Text(this.detail).fontFamily(this.uiFont).fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+  editPanel() {
+    PlaylistEditor({ editing: this.editing, adding: this.adding, close: () => this.editor = false })
+  }
+
+  @Builder
+  statisticsPanel() {
+    StatisticsPanel({ close: () => this.statistics = false })
+  }
+
+  @Builder
+  tools() {
+    if (!this.compact) {
+      Row({ space: 6 }) {
+        Header({ title: '音乐库 · ' + this.count + ' 首', back: false, action: '统计',
+          tap: () => this.statistics = true }).layoutWeight(1)
+        Action({ text: '设置', tap: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' }) })
+      }.width('100%')
+    }
+    Row({ space: 8 }) {
+      Search({ value: this.query, placeholder: this.tab === 4 ? '搜索歌单' : '搜索歌曲、专辑或歌手' })
+        .textFont({ family: this.uiFont }).placeholderFont({ family: this.uiFont }).layoutWeight(1).height(42)
+        .onChange((value: string) => {
+          this.query = value
+          clearTimeout(this.pending)
+          this.pending = setTimeout(() => this.filter(), 150)
+        })
+      Button(this.busy ? '导入中…' : '导入').fontFamily(this.uiFont).fontColor($r('app.color.on_primary'))
+        .backgroundColor($r('app.color.primary')).fontSize(14).enabled(!this.busy)
+        .bindMenu([{ value: '引用原文件', action: () => this.add(false) },
+          { value: '保存离线副本', action: () => this.add(true) }])
+      if (this.compact) {
+        Action({ text: '统计', tap: () => this.statistics = true })
+        Action({ text: '设置', tap: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' }) })
+      }
+    }.width('100%')
+    Scroll() {
       Column() {
-        TrackList({ rows: this.members, actions: (row: Track) => this.actions(row), selected: () => this.sheet = false })
+        Segmented({ names: ['歌曲', '专辑', '歌手', '收藏', '歌单', '最近'], selected: this.tab, change: (index: number) => {
+          this.tab = index
+          this.filter()
+        } })
+      }.width('100%').constraintSize({ minWidth: 304 })
+    }.width('100%').height(54).scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+  }
+
+  @Builder
+  heading() {
+    Row({ space: 8 }) {
+      Action({ text: '返回', tap: () => this.back() })
+      Text(this.detail).fontFamily(this.uiFont).fontSize(19).maxLines(1).fontWeight(FontWeight.Bold)
+        .layoutWeight(1).fontColor($r('app.color.ink')).textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (this.playlist) {
+        Button('管理').fontFamily(this.uiFont).fontSize(14).fontColor($r('app.color.primary'))
+          .backgroundColor($r('app.color.surface')).bindMenu([
+          { value: '重命名', action: () => this.edit(this.playlist, []) },
+          { value: '删除歌单', action: () => this.deleteList() }
+        ])
+      } else if (this.filtered.length > 0) {
+        Action({ text: '加入歌单', tap: () => this.edit('', this.filtered) })
+      }
+    }.width('100%')
+  }
+
+  @Builder
+  results() {
+    if (this.tab === 4 && !this.detail) {
+      Action({ text: '新建歌单', primary: true, tap: () => this.edit('', []) })
+      Column() {
+        Playlists({ lists: this.lists, select: (item: Playlist) => {
+          this.playlist = item.id
+          this.filter()
+        } })
       }.layoutWeight(1)
-    }.width('100%').height('100%').padding(18).backgroundColor($r('app.color.paper'))
+    } else if (this.filtered.length === 0) {
+      EmptyState({ title: this.busy ? '正在导入' : this.detail ? '还没有歌曲' : this.query ? '没有搜索结果' :
+        this.tab === 5 ? '最近播放' : this.tab === 3 ? '还没有收藏' : '还没有歌曲',
+        hint: this.playlist ? '在歌曲的更多操作中选择「加入歌单」。' : this.tab === 5 ? '最近播放会保留 100 首歌曲。' :
+          this.tab === 3 ? '在歌曲的更多操作中选择「收藏」。' : '可导入音频文件，引用原文件或保存离线副本。' })
+    } else if (!this.detail && (this.tab === 1 || this.tab === 2)) {
+      Column() {
+        Collections({ rows: this.filtered, artist: this.tab === 2, open: (name: string) => this.show(name, this.tab === 2) })
+      }.layoutWeight(1)
+    } else {
+      Row() {
+        Action({ text: '播放全部', tap: () => session.start(this.filtered, this.filtered[0]) })
+        Blank()
+        Text((this.tab === 5 && !this.detail ? '最近播放 · ' : '') + this.filtered.length + ' 首')
+          .fontFamily(this.uiFont).fontSize(14).fontColor($r('app.color.sub'))
+      }.width('100%')
+      Column() {
+        TrackList({ rows: this.filtered, contextKey: this.playlist || this.detail,
+          ordered: this.playlist.length > 0, actions: (row: Track) => this.actions(row) })
+      }.layoutWeight(1)
+    }
   }
 
   build() {
-    Column({ space: 12 }) {
-      Header({ title: '音乐库', back: false, action: '设置',
-        tap: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' }) })
-      Row({ space: 10 }) {
-        Search({ value: this.query, placeholder: '搜索音乐' })
-          .textFont({ family: this.uiFont }).placeholderFont({ family: this.uiFont }).layoutWeight(1).height(44)
-          .onChange((value: string) => {
-            this.query = value
-            clearTimeout(this.pending)
-            this.pending = setTimeout(() => this.filter(), 150)
-          })
-        Button(this.busy ? '导入中…' : '导入').fontFamily(this.uiFont).fontColor($r('app.color.on_primary'))
-          .backgroundColor($r('app.color.primary')).fontSize(14).enabled(!this.busy)
-          .bindMenu([{ value: '引用原文件', action: () => this.add(false) },
-            { value: '保存离线副本', action: () => this.add(true) }])
-      }.width('100%')
-      Segmented({ names: ['歌曲', '专辑', '歌手', '收藏'], selected: this.tab, change: (index: number) => {
-        this.tab = index
-        this.filter()
-      } })
-      if (this.filtered.length === 0) {
-        EmptyState({ title: this.busy ? '正在导入' : this.query ? '没有搜索结果' : '还没有歌曲',
-          hint: '引用原文件可节省空间，访问授权到期后请重新选择文件。离线副本可长期播放。' })
+    Column({ space: this.compact ? 4 : 9 }) {
+      if (this.detail) {
+        this.heading()
       } else {
-        Column() {
-          if (this.tab === 1 || this.tab === 2) {
-            Collections({ rows: this.filtered, artist: this.tab === 2, open: (name: string) => this.show(name, this.tab === 2) })
-          } else {
-            TrackList({ rows: this.filtered, actions: (row: Track) => this.actions(row) })
-          }
-        }.layoutWeight(1).enabled(!this.busy)
+        this.tools()
       }
-      if (this.current) {
-        Row({ space: 6 }) {
-          Text(this.title).fontFamily(this.uiFont).layoutWeight(1).maxLines(1).fontColor($r('app.color.ink')).height(50)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .onClick(() => this.getUIContext().getRouter().pushUrl({ url: 'pages/Player' }))
-          Action({ text: this.playing ? '暂停' : '播放', primary: true, tap: () => session.toggle() })
-          Action({ text: '下一首', tap: () => session.advance(true) })
-        }.width('100%')
+      Column({ space: 6 }) {
+        this.results()
+      }.width('100%').layoutWeight(1).enabled(!this.busy)
+        .bindSheet($$this.statistics, this.statisticsPanel(), { height: SheetSize.LARGE, showClose: true })
+      if (this.current && this.active.key) {
+        MiniPlayer({ track: this.active }).enabled(!this.busy)
       }
-    }.width('100%').height('100%').padding(16).backgroundColor($r('app.color.paper'))
-      .bindSheet($$this.sheet, this.collection(), { height: SheetSize.MEDIUM, showClose: true })
+    }.width('100%').height('100%').padding(this.compact ? 8 : 14).backgroundColor($r('app.color.paper'))
+      .onAreaChange((_, area) => this.compact = Number(area.height) < 460)
+      .bindSheet($$this.editor, this.editPanel(), { height: SheetSize.MEDIUM, showClose: true })
   }
 }

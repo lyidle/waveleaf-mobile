@@ -5,8 +5,13 @@ import android.content.Context
 import android.database.sqlite.*
 import app.waveleaf.mobile.core.Song
 
-/** Audio remains at the selected URI. The database only owns metadata, favorites and lyrics. */
-class MusicDb(context: Context) : SQLiteOpenHelper(context, "library.db", null, 1) {
+/**
+ * Audio remains at the selected URI. The database owns the catalog, playlists, history and lyrics.
+ */
+class MusicDb(context: Context, databaseName: String = "library.db") :
+    SQLiteOpenHelper(context, databaseName, null, 2) {
+    override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE song (
@@ -16,9 +21,11 @@ class MusicDb(context: Context) : SQLiteOpenHelper(context, "library.db", null, 
         )"""
         )
         db.execSQL("CREATE INDEX access_index ON song(access)")
+        installCollections(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = error("音乐库版本不匹配")
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
+        installCollections(db)
 
     fun all(): List<Song> =
         readableDatabase
@@ -57,6 +64,7 @@ class MusicDb(context: Context) : SQLiteOpenHelper(context, "library.db", null, 
         val values =
             ContentValues().apply {
                 put("id", song.id)
+                put("uid", newIdentity())
                 put("document", key)
                 put("access", access)
                 put("title", song.title)

@@ -3,6 +3,7 @@ import { image } from '@kit.ImageKit'
 import { fileIo as fs } from '@kit.CoreFileKit'
 import { common } from '@kit.AbilityKit'
 import { source, Track } from './Tracks'
+import { Sleeve } from './Sleeve'
 
 // The metadata extractor initially decodes at the original resolution. Limit
 // concurrent artwork requests and skip cards that have already scrolled away.
@@ -61,8 +62,9 @@ async function cover(path: string, edge: number): Promise<image.PixelMap> {
 
 @Component
 export struct Artwork {
-  @StorageProp('uiFont') uiFont: string = ''
+  @StorageProp('reduceMotion') reduce: boolean = false
   track: Track = new Track()
+  alternatives: Track[] = []
   edge: number = 512
   round: boolean = false
   label: string = ''
@@ -80,14 +82,23 @@ export struct Artwork {
         return
       }
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext
-      const map = await cover(source(ctx.filesDir, this.track), this.edge)
-      if (revision === this.generation) {
-        this.value = map
-      } else {
-        await map.release()
+      const candidates = [this.track].concat(this.alternatives)
+      for (const item of candidates) {
+        if (revision !== this.generation) {
+          return
+        }
+        try {
+          const map = await cover(source(ctx.filesDir, item), this.edge)
+          if (revision === this.generation) {
+            this.value = map
+          } else {
+            await map.release()
+          }
+          return
+        } catch (e) {
+          // Another track in the same group may carry the cover.
+        }
       }
-    } catch (e) {
-      // The title remains visible for files without embedded covers.
     } finally {
       decoders.release()
     }
@@ -103,9 +114,9 @@ export struct Artwork {
     Stack() {
       if (this.value) {
         Image(this.value).objectFit(ImageFit.Cover).width('100%').height('100%')
-          .transition(TransitionEffect.OPACITY.animation({ duration: 170 }))
+          .transition(TransitionEffect.OPACITY.animation({ duration: this.reduce ? 0 : 170 }))
       } else {
-        Text((this.label || this.track.title).slice(0, 1)).fontFamily(this.uiFont).fontSize(32).fontColor($r('app.color.primary'))
+        Sleeve({ label: this.label || this.track.album, portrait: this.round })
       }
     }.width('100%').aspectRatio(1).backgroundColor($r('app.color.tint'))
       .borderRadius(this.round ? '50%' : 14).clip(true)

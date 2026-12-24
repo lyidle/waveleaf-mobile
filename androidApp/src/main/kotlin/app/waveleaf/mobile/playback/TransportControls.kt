@@ -12,11 +12,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.waveleaf.mobile.*
 import app.waveleaf.mobile.core.*
-import app.waveleaf.mobile.library.*
 import app.waveleaf.mobile.ui.*
 
 @Composable
-private fun PlayButton(t: Transport, large: Boolean = false) {
+internal fun PlayButton(t: Transport, large: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val label = if (t.playing) "暂停" else "播放"
     IconButton(
@@ -39,38 +38,12 @@ private fun PlayButton(t: Transport, large: Boolean = false) {
 }
 
 @Composable
-fun MiniPlayer(song: Song, vm: MusicModel, queue: () -> Unit) {
-    Surface(shadowElevation = 5.dp) {
-        Row(
-            Modifier.fillMaxWidth()
-                .clickable { vm.page = Page.Player }
-                .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Cover(song.id, Modifier.size(46.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    song.title,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    song.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            PlayButton(vm.transport)
-            Action(Symbol.Queue, "播放队列", onClick = queue)
-        }
-    }
-}
-
-@Composable
-internal fun ColumnScope.TransportControls(vm: MusicModel, song: Song, elapsed: State<Long>) {
+internal fun TransportControls(
+    vm: MusicModel,
+    song: Song,
+    elapsed: State<Long>,
+    queue: () -> Unit,
+) {
     val t = vm.transport
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -98,13 +71,21 @@ internal fun ColumnScope.TransportControls(vm: MusicModel, song: Song, elapsed: 
     }
     Timeline(elapsed, t.duration.takeIf { it > 0 } ?: song.duration, t::seek)
     Row(
-        Modifier.fillMaxWidth().padding(top = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val icon =
+            when (t.mode) {
+                1 -> Symbol.Loop
+                2 -> Symbol.RepeatOne
+                3 -> Symbol.Shuffle
+                else -> Symbol.Order
+            }
+        Action(icon, t.modeLabel, onClick = t::nextMode)
         Action(Symbol.Previous, "上一首") { t.skip(false) }
         PlayButton(t, true)
         Action(Symbol.Next, "下一首") { t.skip(true) }
+        Action(Symbol.Queue, "播放队列", onClick = queue)
     }
-    TextButton(t::nextMode) { Text(t.modeLabel) }
 }

@@ -9,4 +9,6 @@ struct Track: Identifiable, Codable, Sendable {
     let album: String
     let duration: Int64
     var favorite = false
+    var syncId: String? = newID()
+    var modifiedAt: Int64? = millisecondsNow()
 }

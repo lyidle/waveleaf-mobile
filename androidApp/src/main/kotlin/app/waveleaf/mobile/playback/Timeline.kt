@@ -20,14 +20,14 @@ import app.waveleaf.mobile.ui.*
 import kotlinx.coroutines.*
 
 @Composable
-fun rememberPlaybackPosition(transport: Transport): State<Long> {
+fun rememberPlaybackPosition(transport: Transport, interval: Long = 240L): State<Long> {
     val owner = LocalLifecycleOwner.current
     val playing = transport.playing
-    return produceState(transport.position(), owner, playing, transport.seekRevision) {
+    return produceState(transport.position(), owner, playing, transport.seekRevision, interval) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             value = transport.position()
             while (playing && isActive) {
-                delay(240)
+                delay(interval)
                 value = transport.position()
             }
         }

@@ -13,6 +13,7 @@ export class Track {
   album: string = ''
   duration: number = 0
   favorite: boolean = false
+  modifiedAt: number = Date.now()
 }
 
 export function localPath(root: string, key: string, audio: boolean): string {
@@ -39,12 +40,24 @@ export function store(root: string, values: Track[]): void {
   atomicWrite(root + '/tracks.json', raw)
 }
 
+export function toggleFavorite(root: string, key: string): Track[] {
+  const rows = load(root)
+  const row = rows.find((item: Track) => item.key === key)
+  if (!row) {
+    throw new Error('歌曲已移除')
+  }
+  row.favorite = !row.favorite
+  row.modifiedAt = Date.now()
+  store(root, rows)
+  return rows
+}
+
 async function extract(uri: string): Promise<Track> {
   const file = await fs.open(uri, fs.OpenMode.READ_ONLY)
   try {
     const row = new Track()
     row.uri = uri
-    row.key = util.generateRandomUUID(true)
+    row.key = util.generateRandomUUID(true).toLowerCase()
     row.title = (file.name.replace(/\.[^.]+$/, '') || '未知歌曲').slice(0, 240)
     row.artist = '未知歌手'
     row.album = '未知专辑'
@@ -139,14 +152,15 @@ export async function importTracks(ctx: common.UIAbilityContext, offline: boolea
 
 export function removeTrack(root: string, row: Track): void {
   store(root, load(root).filter((it: Track) => it.key !== row.key))
-  const lyrics = localPath(root, row.key, false)
-  if (fs.accessSync(lyrics)) {
-    fs.unlinkSync(lyrics)
-  }
-  if (row.copy) {
-    const owned = localPath(root, row.key, true)
-    if (fs.accessSync(owned)) {
-      fs.unlinkSync(owned)
+  // The catalog write has committed. A failed unlink must not skip history or queue cleanup.
+  for (const audio of row.copy ? [false, true] : [false]) {
+    try {
+      const owned = localPath(root, row.key, audio)
+      if (fs.accessSync(owned)) {
+        fs.unlinkSync(owned)
+      }
+    } catch (e) {
+      AppStorage.setOrCreate('musicIssue', '歌曲已移除，未能清理部分应用内文件')
     }
   }
 }

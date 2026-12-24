@@ -6,21 +6,23 @@
 
 | 模块 | 职责 | 文件数 |
 | --- | --- | ---: |
-| [共享业务](#共享业务) | 曲库筛选、播放队列、歌词时间轴、标签解析、配色插件 | 7 |
-| [测试](#测试) | 共享层与桥接契约、Android 本地逻辑、Swift 存储回归 | 6 |
-| [安卓应用](#安卓应用) | Compose 界面、本机曲库、后台会话与音频输出 | 30 |
-| [苹果应用](#苹果应用) | SwiftUI 界面、本地存储、文件处理和系统集成 | 26 |
-| [鸿蒙应用](#鸿蒙应用) | ArkUI 界面、生命周期、系统服务和原生接口 | 30 |
+| [共享业务](#共享业务) | 曲库筛选、歌单排序、播放队列、歌词时间轴、标签解析、配色插件 | 9 |
+| [测试](#测试) | 共享层与桥接、Android 单元测试和模拟器数据库回归、Swift 存储回归 | 11 |
+| [安卓应用](#安卓应用) | 曲库与文件夹、歌单与收听统计、播放与歌词、变更记录和资料导出 | 50 |
+| [苹果应用](#苹果应用) | SwiftUI 界面、本地存储、文件处理和系统集成 | 31 |
+| [鸿蒙应用](#鸿蒙应用) | ArkUI 界面、生命周期、系统服务和原生接口 | 36 |
 | [鸿蒙共享层](#鸿蒙共享层) | Kotlin/Native 静态库、业务入口、ArkTS 桥接协议 | 4 |
 | [插件与语言](#插件与语言) | 离线插件目录与开发菜单文案，手机界面使用简体中文 | 2 |
-| [开发与分发](#开发与分发) | 构建入口、开发菜单、隔离验收和签名验证 | 24 |
+| [开发与分发](#开发与分发) | 构建入口、开发菜单、隔离验收和签名验证 | 25 |
 | [离线字体](#离线字体) | 霞鹜文楷与 Mochi Mono 完整字库、原始许可及校验 | 4 |
 
 ## 共享业务
 
-曲库筛选、播放队列、歌词时间轴、标签解析、配色插件
+曲库筛选、歌单排序、播放队列、歌词时间轴、标签解析、配色插件
 
+- [shared/src/commonMain/kotlin/app/waveleaf/mobile/core/library/CollectionRules.kt](../shared/src/commonMain/kotlin/app/waveleaf/mobile/core/library/CollectionRules.kt)
 - [shared/src/commonMain/kotlin/app/waveleaf/mobile/core/library/Library.kt](../shared/src/commonMain/kotlin/app/waveleaf/mobile/core/library/Library.kt)
+- [shared/src/commonMain/kotlin/app/waveleaf/mobile/core/library/PlaylistOrder.kt](../shared/src/commonMain/kotlin/app/waveleaf/mobile/core/library/PlaylistOrder.kt)
 - [shared/src/commonMain/kotlin/app/waveleaf/mobile/core/library/WavTags.kt](../shared/src/commonMain/kotlin/app/waveleaf/mobile/core/library/WavTags.kt)
 - [shared/src/commonMain/kotlin/app/waveleaf/mobile/core/lyrics/Lyrics.kt](../shared/src/commonMain/kotlin/app/waveleaf/mobile/core/lyrics/Lyrics.kt)
 - [shared/src/commonMain/kotlin/app/waveleaf/mobile/core/playback/Queue.kt](../shared/src/commonMain/kotlin/app/waveleaf/mobile/core/playback/Queue.kt)
@@ -30,10 +32,15 @@
 
 ## 测试
 
-共享层与桥接契约、Android 本地逻辑、Swift 存储回归
+共享层与桥接、Android 单元测试和模拟器数据库回归、Swift 存储回归
 
+- [androidApp/src/androidTest/kotlin/app/waveleaf/mobile/data/LibraryChecks.kt](../androidApp/src/androidTest/kotlin/app/waveleaf/mobile/data/LibraryChecks.kt)
+- [androidApp/src/test/kotlin/app/waveleaf/mobile/data/PeriodTest.kt](../androidApp/src/test/kotlin/app/waveleaf/mobile/data/PeriodTest.kt)
 - [androidApp/src/test/kotlin/app/waveleaf/mobile/data/WavInfoTest.kt](../androidApp/src/test/kotlin/app/waveleaf/mobile/data/WavInfoTest.kt)
+- [androidApp/src/test/kotlin/app/waveleaf/mobile/ui/SegmentsTest.kt](../androidApp/src/test/kotlin/app/waveleaf/mobile/ui/SegmentsTest.kt)
 - [ios/Tests/StorageCheck.swift](../ios/Tests/StorageCheck.swift)
+- [shared/src/commonTest/kotlin/app/waveleaf/mobile/core/CollectionRulesTest.kt](../shared/src/commonTest/kotlin/app/waveleaf/mobile/core/CollectionRulesTest.kt)
+- [shared/src/commonTest/kotlin/app/waveleaf/mobile/core/ListeningTest.kt](../shared/src/commonTest/kotlin/app/waveleaf/mobile/core/ListeningTest.kt)
 - [shared/src/commonTest/kotlin/app/waveleaf/mobile/core/MusicTest.kt](../shared/src/commonTest/kotlin/app/waveleaf/mobile/core/MusicTest.kt)
 - [shared/src/commonTest/kotlin/app/waveleaf/mobile/core/PluginCenterTest.kt](../shared/src/commonTest/kotlin/app/waveleaf/mobile/core/PluginCenterTest.kt)
 - [shared/src/commonTest/kotlin/app/waveleaf/mobile/core/WavTagsTest.kt](../shared/src/commonTest/kotlin/app/waveleaf/mobile/core/WavTagsTest.kt)
@@ -41,21 +48,39 @@
 
 ## 安卓应用
 
-Compose 界面、本机曲库、后台会话与音频输出
+曲库与文件夹、歌单与收听统计、播放与歌词、变更记录和资料导出
 
 - [androidApp/build.gradle.kts](../androidApp/build.gradle.kts)
 - [androidApp/src/main/AndroidManifest.xml](../androidApp/src/main/AndroidManifest.xml)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/MainActivity.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/MainActivity.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/MusicModel.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/MusicModel.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/data/ChangeIndex.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/ChangeIndex.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/data/Covers.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/Covers.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/data/ExportLibrary.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/ExportLibrary.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/data/Folders.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/Folders.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/data/Import.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/Import.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/data/LibraryAccess.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/LibraryAccess.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/data/LibraryArchive.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/LibraryArchive.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/data/Listening.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/Listening.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/data/MusicDb.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/MusicDb.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/data/Playlists.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/Playlists.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/data/Statistics.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/Statistics.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/data/TextFiles.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/TextFiles.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/data/WavInfo.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/data/WavInfo.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Collections.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Collections.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Cover.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Cover.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/FolderList.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/FolderList.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Library.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Library.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/LibraryDialogs.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/LibraryDialogs.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/PlaylistManager.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/PlaylistManager.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/PlaylistSheet.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/PlaylistSheet.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Sections.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Sections.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Sleeve.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Sleeve.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/SongRow.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/SongRow.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/StatisticsSheet.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/StatisticsSheet.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/TrackList.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/TrackList.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/playback/Atmosphere.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/playback/Atmosphere.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/playback/MiniPlayer.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/playback/MiniPlayer.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/playback/PlaybackService.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/playback/PlaybackService.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/playback/PlaybackState.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/playback/PlaybackState.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/playback/Player.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/playback/Player.kt)
@@ -69,8 +94,10 @@ Compose 界面、本机曲库、后台会话与音频输出
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/ui/EmptyState.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/ui/EmptyState.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/ui/FontLoader.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/ui/FontLoader.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/ui/FontSettings.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/ui/FontSettings.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/ui/LibraryHeader.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/ui/LibraryHeader.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/ui/LicensePage.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/ui/LicensePage.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/ui/Preferences.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/ui/Preferences.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/ui/Segments.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/ui/Segments.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/ui/Symbols.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/ui/Symbols.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/ui/Theme.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/ui/Theme.kt)
 
@@ -86,6 +113,9 @@ SwiftUI 界面、本地存储、文件处理和系统集成
 - [ios/Sources/Design/Segments.swift](../ios/Sources/Design/Segments.swift)
 - [ios/Sources/Library/Artwork.swift](../ios/Sources/Library/Artwork.swift)
 - [ios/Sources/Library/MusicLibrary.swift](../ios/Sources/Library/MusicLibrary.swift)
+- [ios/Sources/Library/Playlists.swift](../ios/Sources/Library/Playlists.swift)
+- [ios/Sources/Library/Sleeve.swift](../ios/Sources/Library/Sleeve.swift)
+- [ios/Sources/Library/StatisticsSheet.swift](../ios/Sources/Library/StatisticsSheet.swift)
 - [ios/Sources/Library/TrackMetadata.swift](../ios/Sources/Library/TrackMetadata.swift)
 - [ios/Sources/Library/TrackRow.swift](../ios/Sources/Library/TrackRow.swift)
 - [ios/Sources/Playback/ListeningPanel.swift](../ios/Sources/Playback/ListeningPanel.swift)
@@ -101,7 +131,9 @@ SwiftUI 界面、本地存储、文件处理和系统集成
 - [ios/Sources/Plugins/PluginScreen.swift](../ios/Sources/Plugins/PluginScreen.swift)
 - [ios/Sources/Plugins/PluginStore.swift](../ios/Sources/Plugins/PluginStore.swift)
 - [ios/Sources/Storage/Files.swift](../ios/Sources/Storage/Files.swift)
+- [ios/Sources/Storage/ListeningData.swift](../ios/Sources/Storage/ListeningData.swift)
 - [ios/Sources/Storage/MusicFiles.swift](../ios/Sources/Storage/MusicFiles.swift)
+- [ios/Sources/Storage/PlayCounts.swift](../ios/Sources/Storage/PlayCounts.swift)
 - [ios/Sources/Storage/Track.swift](../ios/Sources/Storage/Track.swift)
 - [ios/project.yml](../ios/project.yml)
 
@@ -126,9 +158,15 @@ ArkUI 界面、生命周期、系统服务和原生接口
 - [harmony/entry/src/main/ets/music/AudioOutput.ets](../harmony/entry/src/main/ets/music/AudioOutput.ets)
 - [harmony/entry/src/main/ets/music/Collections.ets](../harmony/entry/src/main/ets/music/Collections.ets)
 - [harmony/entry/src/main/ets/music/Lines.ets](../harmony/entry/src/main/ets/music/Lines.ets)
+- [harmony/entry/src/main/ets/music/ListeningData.ets](../harmony/entry/src/main/ets/music/ListeningData.ets)
 - [harmony/entry/src/main/ets/music/MediaKeys.ets](../harmony/entry/src/main/ets/music/MediaKeys.ets)
+- [harmony/entry/src/main/ets/music/MiniPlayer.ets](../harmony/entry/src/main/ets/music/MiniPlayer.ets)
+- [harmony/entry/src/main/ets/music/PlayCounts.ets](../harmony/entry/src/main/ets/music/PlayCounts.ets)
+- [harmony/entry/src/main/ets/music/Playlists.ets](../harmony/entry/src/main/ets/music/Playlists.ets)
 - [harmony/entry/src/main/ets/music/Queue.ets](../harmony/entry/src/main/ets/music/Queue.ets)
 - [harmony/entry/src/main/ets/music/Session.ets](../harmony/entry/src/main/ets/music/Session.ets)
+- [harmony/entry/src/main/ets/music/Sleeve.ets](../harmony/entry/src/main/ets/music/Sleeve.ets)
+- [harmony/entry/src/main/ets/music/StatisticsPanel.ets](../harmony/entry/src/main/ets/music/StatisticsPanel.ets)
 - [harmony/entry/src/main/ets/music/TrackList.ets](../harmony/entry/src/main/ets/music/TrackList.ets)
 - [harmony/entry/src/main/ets/music/Tracks.ets](../harmony/entry/src/main/ets/music/Tracks.ets)
 - [harmony/entry/src/main/ets/pages/Index.ets](../harmony/entry/src/main/ets/pages/Index.ets)
@@ -164,6 +202,7 @@ Kotlin/Native 静态库、业务入口、ArkTS 桥接协议
 - [gradle/wrapper/gradle-wrapper.properties](../gradle/wrapper/gradle-wrapper.properties)
 - [harmony/build.sh](../harmony/build.sh)
 - [harmony/prepare-brotli.mjs](../harmony/prepare-brotli.mjs)
+- [scripts/check/library.mjs](../scripts/check/library.mjs)
 - [scripts/check/plugins.mjs](../scripts/check/plugins.mjs)
 - [scripts/dev.mjs](../scripts/dev.mjs)
 - [scripts/dev.ps1](../scripts/dev.ps1)

@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.*
 import app.waveleaf.mobile.core.*
 import app.waveleaf.mobile.data.*
+import app.waveleaf.mobile.library.PlaylistManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
 
@@ -50,7 +51,59 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
     val now
         get() = byId[transport.current]
 
+    internal val lists = PlaylistManager(db, viewModelScope, changes) { message = it }
+    private var historyJob: Job? = null
+    var folders by mutableStateOf<List<MusicFolder>>(emptyList())
+        private set
+
+    suspend fun statistics(period: app.waveleaf.mobile.data.Period) =
+        withContext(Dispatchers.IO) { db.statistics(period) }
+
+    var history by mutableStateOf<List<Played>>(emptyList())
+        private set
+
+    var exporting by mutableStateOf(false)
+        private set
+
+    private fun readHistory() {
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
+            try {
+                history = withContext(Dispatchers.IO) { db.history() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message = "无法读取最近播放"
+            }
+        }
+    }
+
+    fun archive(uri: Uri) {
+        if (exporting) return
+        exporting = true
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(resolver.openOutputStream(uri, "wt")).use {
+                        db.exportLibrary(it)
+                    }
+                }
+                message = "已导出歌单、收藏和歌词"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message = "无法导出，请检查空间和文件权限"
+            } finally {
+                exporting = false
+            }
+        }
+    }
+
     init {
+        // Release the library only after background reads and writes complete.
+        viewModelScope.coroutineContext.job.invokeOnCompletion { db.close() }
+        viewModelScope.launch { Listening.version.collect { readHistory() } }
+        lists.refresh()
         refresh(true)
         viewModelScope.launch {
             snapshotFlow { if (lyricsVisible) transport.current else "" }
@@ -63,9 +116,12 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
         refreshJob = viewModelScope.launch {
             try {
                 val loaded =
-                    withContext(Dispatchers.IO) { db.all().let { it to it.associateBy(Song::id) } }
+                    withContext(Dispatchers.IO) {
+                        db.all().let { Triple(it, it.associateBy(Song::id), db.folders()) }
+                    }
                 songs = loaded.first
                 byId = loaded.second
+                folders = loaded.third
                 if (restore) transport.restore(byId)
                 if (page == Page.Player && now == null) page = Page.Library
             } catch (e: CancellationException) {
@@ -102,7 +158,14 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
 
     fun favorite(song: Song) = modify { db.toggle(song) }
 
-    fun remove(song: Song) = modify({ transport.remove(song.id) }) { importer.remove(song) }
+    fun remove(song: Song) =
+        modify({
+            transport.remove(song.id)
+            lists.refresh()
+            readHistory()
+        }) {
+            importer.remove(song)
+        }
 
     private fun modify(after: () -> Unit = {}, action: () -> Unit) {
         viewModelScope.launch {

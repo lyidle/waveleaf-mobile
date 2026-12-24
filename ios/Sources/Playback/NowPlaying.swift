@@ -7,7 +7,8 @@ struct NowPlaying: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
     @State private var showLyrics = false
-    @State private var queueVisible = false
+    @State private var adding: Track?
+    @State private var settings = false
     @State private var importing = false
     @State private var target = ""
 
@@ -37,6 +38,10 @@ struct NowPlaying: View {
                     }
                 }
                 .padding(.horizontal, 20).padding(.bottom, 12)
+                .background(
+                    LinearGradient(colors: [Color.accentInk.opacity(0.15), Color(uiColor: .systemBackground)],
+                                   startPoint: .topLeading, endPoint: .bottom).ignoresSafeArea()
+                )
                 .appNavigationTitle("正在播放").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
@@ -44,35 +49,39 @@ struct NowPlaying: View {
                     }
                     ToolbarItem(placement: .navigationBarTrailing) {
                         Menu {
+                            Button("加入歌单") { adding = current }
+                            Button("字体与插件") { settings = true }
                             Button("导入歌词") { select(current.id) }
                             Button("恢复默认配色") {
                                 player.palette = ""
                                 UserDefaults.standard.removeObject(forKey: "colors")
                             }
-                        } label: { Label("歌词选项", systemImage: "ellipsis.circle") }
+                        } label: { Label("更多操作", systemImage: "ellipsis.circle") }
                     }
                 }
             }
         }
         .onAppear { observe() }
         .onChange(of: scene) { _ in observe() }
-        .onChange(of: player.playing) { _ in observe() }
         .onChange(of: showLyrics) { _ in observe() }
         .onChange(of: player.current?.id) { id in if id == nil { dismiss() } }
         .onDisappear {
-            player.clock.observe(player.engine, visible: false)
             player.showLyrics(false)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, UTType(filenameExtension: "lrc") ?? .data]) { result in
             if case .success(let url) = result { player.attachLyrics(url, to: target) }
         }
-        .sheet(isPresented: $queueVisible) { QueueSheet().presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $settings) {
+            NavigationStack {
+                SettingsScreen().toolbar { Button("完成") { settings = false } }
+            }
+        }
+        .sheet(item: $adding) { PlaylistPicker(tracks: [$0]) }
         .report($player.error)
     }
 
     private func observe() {
         player.showLyrics(showLyrics && scene == .active)
-        player.clock.observe(player.engine, visible: scene == .active && player.playing)
     }
     private func select(_ id: String) { target = id; importing = true }
 
@@ -94,7 +103,7 @@ struct NowPlaying: View {
     }
 
     private var controls: some View {
-        HStack {
+        HStack(spacing: 0) {
             Menu {
                 ForEach(["order", "loop", "one", "shuffle"], id: \.self) { key in
                     Button { player.setMode(key) } label: {
@@ -114,7 +123,7 @@ struct NowPlaying: View {
             Spacer()
             Button { player.next(true) } label: { Label("下一首", systemImage: "forward.end.fill").frame(width: 44, height: 44) }
             Spacer()
-            Button { queueVisible = true } label: { Label("播放队列", systemImage: "list.bullet").frame(width: 44, height: 44) }
+            QueueButton()
         }.font(.title3).labelStyle(.iconOnly)
     }
 
@@ -128,7 +137,7 @@ struct NowPlaying: View {
     }
 }
 
-private struct QueueSheet: View {
+struct QueueSheet: View {
     @EnvironmentObject private var player: Player
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -140,13 +149,17 @@ private struct QueueSheet: View {
                     dismiss()
                 } label: {
                     HStack {
-                        Text(verbatim: track.title).lineLimit(1)
+                        Artwork(track: track).frame(width: 42)
+                        VStack(alignment: .leading) {
+                            Text(verbatim: track.title)
+                            Text(verbatim: track.artist).appFont(.caption).foregroundStyle(.secondary)
+                        }.lineLimit(1)
                         Spacer()
                         if player.current?.id == track.id { Image(systemName: "waveform") }
                     }
                 }
             }
-            .appNavigationTitle("播放队列").navigationBarTitleDisplayMode(.inline)
+            .appNavigationTitle("播放队列 · \(tracks.count) 首").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("完成") { dismiss() } }
         }
     }

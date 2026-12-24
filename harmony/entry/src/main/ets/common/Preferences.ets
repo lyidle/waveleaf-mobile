@@ -10,6 +10,7 @@ export function appearance(ctx: common.UIAbilityContext): number {
 }
 
 export function restoreAppearance(ctx: common.UIAbilityContext): void {
+  AppStorage.setOrCreate('reduceMotion', interfaceStore(ctx).getSync('reduceMotion', false) as boolean)
   const value = appearance(ctx)
   const modes = [ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET, ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT,
     ConfigurationConstant.ColorMode.COLOR_MODE_DARK]
@@ -21,4 +22,11 @@ export function saveAppearance(ctx: common.UIAbilityContext, value: number): voi
   prefs.putSync('appearance', value)
   prefs.flush()
   restoreAppearance(ctx)
+}
+
+export function saveMotion(ctx: common.UIAbilityContext, reduce: boolean): void {
+  const prefs = interfaceStore(ctx)
+  prefs.putSync('reduceMotion', reduce)
+  prefs.flush()
+  AppStorage.setOrCreate('reduceMotion', reduce)
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -18,13 +19,17 @@ fun BasicSong(
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = play, shape = MaterialTheme.shapes.large) {
+    Surface(
+        onClick = play,
+        shape = MaterialTheme.shapes.large,
+        color = if (active) colors.primaryContainer.copy(alpha = 0.62f) else Color.Transparent,
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 11.dp, top = 11.dp, bottom = 11.dp, end = 5.dp),
+            Modifier.fillMaxWidth().padding(start = 11.dp, top = 9.dp, bottom = 9.dp, end = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Cover(song.id, Modifier.size(48.dp))
+            Cover(song.id, Modifier.size(48.dp), label = song.album)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     song.title,
@@ -34,7 +39,7 @@ fun BasicSong(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    song.artist + " · " + Music.clock(song.duration),
+                    song.artist + " · " + song.album + " · " + Music.clock(song.duration),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -56,6 +61,10 @@ fun SongRow(
     favorite: () -> Unit,
     remove: () -> Unit,
     related: (Pair<String, String>) -> Unit,
+    add: () -> Unit,
+    detach: (() -> Unit)?,
+    up: (() -> Unit)?,
+    down: (() -> Unit)?,
 ) {
     var show by remember { mutableStateOf(false) }
     BasicSong(song, active, play) {
@@ -69,6 +78,37 @@ fun SongRow(
                         favorite()
                     },
                 )
+                DropdownMenuItem(
+                    { Text("加入歌单") },
+                    {
+                        show = false
+                        add()
+                    },
+                )
+                if (up != null)
+                    DropdownMenuItem(
+                        { Text("上移") },
+                        {
+                            show = false
+                            up()
+                        },
+                    )
+                if (down != null)
+                    DropdownMenuItem(
+                        { Text("下移") },
+                        {
+                            show = false
+                            down()
+                        },
+                    )
+                if (detach != null)
+                    DropdownMenuItem(
+                        { Text("从歌单移除") },
+                        {
+                            show = false
+                            detach()
+                        },
+                    )
                 if (!active)
                     DropdownMenuItem(
                         { Text("下一首播放") },
@@ -91,13 +131,14 @@ fun SongRow(
                         related("artist" to song.artist)
                     },
                 )
-                DropdownMenuItem(
-                    { Text("从音乐库移除") },
-                    {
-                        show = false
-                        remove()
-                    },
-                )
+                if (detach == null)
+                    DropdownMenuItem(
+                        { Text("从音乐库移除") },
+                        {
+                            show = false
+                            remove()
+                        },
+                    )
             }
         }
     }

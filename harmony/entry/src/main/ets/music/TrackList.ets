@@ -1,4 +1,5 @@
 import { Rows } from '../common/Rows'
+import { Artwork } from './Artwork'
 import { Track } from './Tracks'
 import { session } from './Session'
 
@@ -8,6 +9,9 @@ export struct TrackList {
   @Prop @Watch('refresh') rows: Track[] = []
   private visible = new Rows<Track>()
   @StorageProp('currentKey') current: string = ''
+  queue: boolean = false
+  @Prop ordered: boolean = false
+  @Prop @Watch('refresh') contextKey: string = ''
   actions: (row: Track) => MenuElement[] = () => []
   selected: () => void = () => {}
 
@@ -19,15 +23,26 @@ export struct TrackList {
     this.visible.replace(this.rows)
   }
 
+  private rowKey(row: Track): string {
+    let key = this.contextKey + row.key + row.favorite.toString()
+    if (this.ordered) {
+      if (this.rows[0]?.key === row.key) {
+        key += '-first'
+      }
+      if (this.rows[this.rows.length - 1]?.key === row.key) {
+        key += '-last'
+      }
+    }
+    return key
+  }
+
   build() {
-    List({ space: 6 }) {
+    List() {
       LazyForEach(this.visible, (row: Track) => {
         ListItem() {
           Row({ space: 12 }) {
             Row({ space: 12 }) {
-              Text(row.title.slice(0, 1)).fontFamily(this.uiFont).fontSize(20).fontWeight(FontWeight.Medium)
-                .width(44).height(44).textAlign(TextAlign.Center).borderRadius(10)
-                .backgroundColor($r('app.color.tint')).fontColor($r('app.color.primary'))
+              Column() { Artwork({ track: row, edge: 128 }) }.width(46)
               Column({ space: 5 }) {
                 Text() {
                   if (row.favorite) {
@@ -45,12 +60,13 @@ export struct TrackList {
                 session.start(this.rows, row)
                 this.selected()
               })
-            Button('···').fontSize(17).width(42).height(42).backgroundColor(Color.Transparent)
-              .fontColor($r('app.color.sub')).accessibilityText('更多操作').bindMenu(this.actions(row))
-          }.padding({ left: 12, right: 8, top: 3, bottom: 3 })
-            .backgroundColor($r('app.color.surface')).borderRadius(12)
+            if (!this.queue) {
+              Button('···').fontSize(17).width(42).height(42).backgroundColor(Color.Transparent)
+                .fontColor($r('app.color.sub')).accessibilityText('更多操作').bindMenu(this.actions(row))
+            }
+          }.padding({ left: 4, right: 2, top: 3, bottom: 3 })
         }
-      }, (row: Track) => row.key + row.favorite.toString())
+      }, (row: Track) => this.rowKey(row))
     }.width('100%').height('100%')
   }
 }

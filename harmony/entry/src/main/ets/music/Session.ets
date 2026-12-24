@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit'
 import { AudioOutput } from './AudioOutput'
 import { MediaKeys } from './MediaKeys'
+import { listening } from './ListeningData'
 import { Queue } from './Queue'
 import { Track, source } from './Tracks'
 
@@ -21,22 +22,40 @@ class Session {
     if (!this.context) {
       this.context = ctx
       this.queue.open(ctx.filesDir, tracks)
+      try {
+        listening.open(ctx.filesDir)
+      } catch (e) {
+        AppStorage.setOrCreate('musicIssue', '无法读取歌单和收听记录，原记录已保留')
+      }
       this.publish()
     }
   }
 
   update(tracks: Track[]): void {
+    const active = this.current()
     this.tracks.clear()
     tracks.forEach((row: Track) => this.tracks.set(row.key, row))
+    const current = this.current()
+    if (active && current && active.duration > 0) {
+      current.duration = active.duration
+    }
   }
 
   current(): Track | undefined {
     return this.tracks.get(this.queue.state.current)
   }
 
+  lookup(id: string): Track | undefined {
+    return this.tracks.get(id)
+  }
+
   order(): Track[] {
+    return this.resolve(this.queue.state.order)
+  }
+
+  resolve(ids: string[]): Track[] {
     const rows: Track[] = []
-    for (const key of this.queue.state.order) {
+    for (const key of ids) {
       const row = this.tracks.get(key)
       if (row) {
         rows.push(row)
@@ -65,6 +84,9 @@ class Session {
 
   drop(row: Track): void {
     const current = this.current()?.key === row.key
+    if (current) {
+      this.selection++
+    }
     this.queue.remove(row)
     this.tracks.delete(row.key)
     if (current) {
@@ -75,6 +97,7 @@ class Session {
         this.state(false)
       }
     }
+    this.savePosition()
     this.publish()
   }
 
@@ -114,8 +137,17 @@ class Session {
       return
     }
     this.keys.describe(item).catch(() => {})
+    let reported = false
     await this.output.open(source(ctx.filesDir, item), this.queue.state.position, {
-      state: (playing: boolean) => this.state(playing),
+      state: (playing: boolean) => {
+        if (token === this.selection) {
+          this.state(playing)
+          if (playing && !reported) {
+            reported = true
+            listening.played(item.key)
+          }
+        }
+      },
       prepared: (duration: number) => {
         if (duration > 0 && token === this.selection) {
           item.duration = duration
@@ -124,13 +156,23 @@ class Session {
         }
       },
       tick: (value: number) => {
+        if (token !== this.selection) {
+          return
+        }
         this.queue.state.position = value
         if (this.observing && this.foreground) {
           AppStorage.setOrCreate('elapsed', value)
         }
       },
-      finished: () => this.advance(true, true),
+      finished: () => {
+        if (token === this.selection) {
+          this.advance(true, true)
+        }
+      },
       failed: () => {
+        if (token !== this.selection) {
+          return
+        }
         this.state(false)
         AppStorage.setOrCreate('musicIssue', '无法播放，请重新选择原文件以恢复访问')
       }
@@ -155,7 +197,7 @@ class Session {
   advance(forward: boolean, ended: boolean = false): void {
     if (this.queue.advance(forward, ended)) {
       this.select()
-    } else {
+    } else if (ended) {
       this.queue.state.position = 0
       this.state(false)
     }

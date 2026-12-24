@@ -10,15 +10,16 @@ private actor CoverCache {
     init() { cache.totalCostLimit = 5 * 1024 * 1024; cache.countLimit = 56 }
 
     func load(_ track: Track, maxPixels: Int) async -> UIImage? {
-        let key = "\(track.id):\(maxPixels)" as NSString
+        let identity = track.syncId ?? track.id
+        let key = "\(identity):\(maxPixels)" as NSString
         if let image = cache.object(forKey: key) { return image }
-        guard !absent.contains(track.id), !Task.isCancelled, let file = try? PlayingFile(track) else { return nil }
+        guard !absent.contains(identity), !Task.isCancelled, let file = try? PlayingFile(track) else { return nil }
         defer { withExtendedLifetime(file) {} }
         let asset = AVURLAsset(url: file.url)
         guard let metadata = try? await asset.load(.commonMetadata), !Task.isCancelled else { return nil }
         guard let artwork = metadata.first(where: { $0.commonKey == .commonKeyArtwork }) else {
             if absent.count >= 512 { absent.removeAll(keepingCapacity: true) }
-            absent.insert(track.id)
+            absent.insert(identity)
             return nil
         }
         guard let bytes = try? await artwork.load(.dataValue), !Task.isCancelled, bytes.count <= 8 * 1024 * 1024,
@@ -36,33 +37,40 @@ private actor CoverCache {
 }
 
 struct Artwork: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
     var track: Track?
     var artist = false
     var large = false
+    var grid = false
+    var alternatives: [Track] = []
     @State private var cover: UIImage?
 
     var body: some View {
+        let choices = [track].compactMap { $0 } + alternatives
         ZStack {
-            LinearGradient(colors: [Color.accentInk.opacity(0.95), .indigo.opacity(0.58)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
             if let cover {
                 GeometryReader { frame in
                     Image(uiImage: cover).resizable().scaledToFill()
                         .frame(width: frame.size.width, height: frame.size.height)
                 }
             } else {
-                Image(systemName: artist ? "person.fill" : "waveform").resizable().scaledToFit()
-                    .foregroundStyle(.white).scaleEffect(0.48)
+                Sleeve(label: (artist ? track?.artist : track?.album) ?? "", portrait: artist)
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: large ? 18 : 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: artist ? 1000 : large ? 18 : 10,
+                                    style: artist ? .circular : .continuous))
         .accessibilityHidden(true)
-        .task(id: track?.id) {
+        .task(id: choices.map { $0.syncId ?? $0.id }) {
             cover = nil
-            guard let track else { return }
-            let image = await CoverCache.shared.load(track, maxPixels: large ? 700 : 150)
-            if !Task.isCancelled { cover = image }
+            let pixels = large ? 700 : grid ? 320 : 150
+            for candidate in choices {
+                guard !Task.isCancelled else { return }
+                if let image = await CoverCache.shared.load(candidate, maxPixels: pixels), !Task.isCancelled {
+                    withAnimation(reduce ? nil : .easeOut(duration: 0.14)) { cover = image }
+                    return
+                }
+            }
         }
     }
 }

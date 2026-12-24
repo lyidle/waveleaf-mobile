@@ -8,6 +8,7 @@ final class PlayClock: ObservableObject {
     private var token: Any?
 
     func observe(_ engine: AVPlayer, visible: Bool) {
+        guard visible != (token != nil) else { return }
         if let token { engine.removeTimeObserver(token); self.token = nil }
         guard visible else { return }
         token = engine.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
@@ -25,6 +26,7 @@ extension Player {
 
     func choose(_ id: String, autoplay: Bool, at position: Int64 = 0) {
         engine.pause()
+        visit = PlayVisit()
         status = nil
         if let event { NotificationCenter.default.removeObserver(event); self.event = nil }
         engine.replaceCurrentItem(with: nil)
@@ -86,11 +88,20 @@ extension Player {
 
     func next(_ forward: Bool, ended: Bool = false) {
         guard let id = queue.advance(forward: forward, ended: ended) else {
-            if ended { seek(0); pause() }
+            if ended {
+                pause()
+                seek(0)
+                visit = PlayVisit()
+            }
             return
         }
-        if ended && id == current?.id { seek(0); play() }
-        else { choose(id, autoplay: true) }
+        if ended && id == current?.id {
+            visit = PlayVisit()
+            seek(0)
+            play()
+        } else {
+            choose(id, autoplay: true)
+        }
     }
 
     func setMode(_ mode: String) {

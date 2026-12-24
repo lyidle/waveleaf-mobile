@@ -10,11 +10,13 @@ struct QueueSnapshot: Codable, Sendable {
 /// Library metadata, queue state and per-track lyrics have separate lifetimes.
 actor MusicFiles {
     private let library: URL
+    private let listening: URL
     private let queue: URL
     private let lyricsRoot: URL
 
     init(root: URL = LocalFiles.support) {
         library = root.appendingPathComponent("library.plist")
+        listening = root.appendingPathComponent("listening.json")
         queue = root.appendingPathComponent("queue.plist")
         lyricsRoot = root.appendingPathComponent("lyrics")
     }
@@ -29,13 +31,32 @@ actor MusicFiles {
     func load() throws -> ([Track], QueueSnapshot) {
         let decoder = PropertyListDecoder()
         guard FileManager.default.fileExists(atPath: library.path) else { return ([], QueueSnapshot()) }
-        let tracks = try decoder.decode([Track].self, from: Data(contentsOf: library))
+        var tracks = try decoder.decode([Track].self, from: Data(contentsOf: library))
+        var changed = false
+        for index in tracks.indices where tracks[index].syncId == nil {
+            tracks[index].syncId = newID()
+            tracks[index].modifiedAt = millisecondsNow()
+            changed = true
+        }
+        if changed { try write(tracks) }
         let state = try? decoder.decode(QueueSnapshot.self, from: Data(contentsOf: queue))
         return (tracks, state ?? QueueSnapshot())
     }
 
     func write(_ tracks: [Track]) throws {
         try LocalFiles.write(PropertyListEncoder().encode(tracks), to: library)
+    }
+
+    func listeningData() throws -> ListeningData {
+        guard FileManager.default.fileExists(atPath: listening.path) else { return ListeningData() }
+        return try JSONDecoder().decode(ListeningData.self, from: Data(contentsOf: listening))
+    }
+
+    func update(_ edit: ListeningEdit) throws -> ListeningData {
+        var data = try listeningData()
+        try data.apply(edit)
+        try LocalFiles.write(JSONEncoder().encode(data), to: listening)
+        return data
     }
 
     func persist(_ state: QueueSnapshot) throws {

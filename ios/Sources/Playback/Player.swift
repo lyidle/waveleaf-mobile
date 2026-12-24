@@ -14,11 +14,15 @@ final class Player: ObservableObject {
     var status: NSKeyValueObservation?
     var timeControl: NSKeyValueObservation?
     var resumeAfterInterruption = false
+    var visit = PlayVisit()
     private(set) var ready = false
+    private var active = false
     private var lyricsVisible = false
     @Published private(set) var readingLyrics = false
     private var lyricRequest: Task<Void, Never>?
 
+    @Published private(set) var listening = ListeningData()
+    private var bySyncId = [String: Track]()
     @Published private(set) var tracks = [Track]()
     @Published private(set) var indexed = [String: Track]()
     @Published var current: Track?
@@ -31,10 +35,19 @@ final class Player: ObservableObject {
 
     init() {
         remote.bind(to: self)
-        timeControl = engine.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
+        timeControl = engine.observe(\.timeControlStatus, options: [.new]) { [weak self] engine, change in
+            let item = engine.currentItem
+            let started = change.newValue == .playing
+            let date = Date()
+            let zone = TimeZone.current
             Task { @MainActor in
-                guard let self else { return }
-                self.playing = self.engine.timeControlStatus != .paused
+                guard let self, self.engine.currentItem === item else { return }
+                let status = self.engine.timeControlStatus
+                self.playing = status != .paused
+                self.clock.observe(self.engine, visible: self.active && self.playing)
+                if item != nil, let id = self.current?.syncId, self.visit.started(playing: started) {
+                    self.change(.played(id, date, zone))
+                }
                 if !self.playing { self.capturePosition() }
                 self.publish()
             }
@@ -44,6 +57,8 @@ final class Player: ObservableObject {
             do {
                 let (saved, state) = try await files.load()
                 index(saved)
+                do { listening = try await files.listeningData() }
+                catch { self.error = "无法读取歌单和收听记录，原记录已保留。" }
                 ready = true
                 let valid = state.order.filter { indexed[$0] != nil }
                 _ = queue.setMode(value: state.mode)
@@ -56,8 +71,36 @@ final class Player: ObservableObject {
     }
 
     private func index(_ values: [Track]) {
+        bySyncId.removeAll(keepingCapacity: true)
+        for track in values {
+            if let id = track.syncId { bySyncId[id] = track }
+        }
         tracks = values
         indexed = Dictionary(values.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func resolve(_ ids: [String]) -> [Track] {
+        ids.compactMap { bySyncId[$0] }
+    }
+
+    func setActive(_ value: Bool) {
+        active = value
+        clock.observe(engine, visible: active && playing)
+        if !active { save() }
+    }
+
+    func change(_ edit: ListeningEdit, success: @escaping () -> Void = {}) {
+        Task { await updateListening(edit, success: success) }
+    }
+
+    private func updateListening(_ edit: ListeningEdit, success: () -> Void = {}) async {
+        if case let .played(id, _, _) = edit, bySyncId[id] == nil { return }
+        do {
+            listening = try await files.update(edit)
+            success()
+        }
+        catch let problem as ListeningError { error = problem.errorDescription }
+        catch { self.error = "歌单或收听记录保存失败，原记录已保留。" }
     }
 
     func add(_ urls: [URL]) {
@@ -72,6 +115,8 @@ final class Player: ObservableObject {
                 guard var value = try? await Track.read(url) else { skipped += 1; continue }
                 if let old = positions[value.id] {
                     value.favorite = next[old].favorite
+                    value.syncId = next[old].syncId
+                    value.modifiedAt = next[old].modifiedAt
                     next[old] = value
                 } else {
                     positions[value.id] = next.count
@@ -94,7 +139,10 @@ final class Player: ObservableObject {
             defer { loading = false }
             var next = tracks
             if remove { next.remove(at: position) }
-            else { next[position].favorite.toggle() }
+            else {
+                next[position].favorite.toggle()
+                next[position].modifiedAt = millisecondsNow()
+            }
             do {
                 try await files.write(next)
                 index(next)
@@ -102,6 +150,7 @@ final class Player: ObservableObject {
                     queue.remove(id: track.id)
                     if current?.id == track.id { choose(queue.current, autoplay: playing) }
                     save()
+                    if let id = track.syncId { await updateListening(.forgetTrack(id)) }
                     await files.detach(track.id)
                 } else if current?.id == track.id { current = indexed[track.id] }
             } catch { self.error = "音乐库更新失败。" }

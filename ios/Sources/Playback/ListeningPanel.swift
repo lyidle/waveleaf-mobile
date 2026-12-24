@@ -15,8 +15,9 @@ struct ListeningPanel: View {
                 if !showLyrics {
                     GeometryReader { frame in
                         let edge = min(360, frame.size.width, frame.size.height)
-                        Artwork(track: track, large: true)
-                            .frame(width: edge, height: edge)
+                        Button { showLyrics = true } label: {
+                            Artwork(track: track, large: true).frame(width: edge, height: edge)
+                        }.buttonStyle(.plain).accessibilityLabel("查看歌词")
                             .id(track.id)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }.transition(.opacity)

@@ -5,10 +5,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.waveleaf.mobile.*
 import app.waveleaf.mobile.library.*
@@ -26,23 +28,46 @@ fun PlayerPage(vm: MusicModel) {
     }
     var lyrics by rememberSaveable { mutableStateOf(false) }
     var queue by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf<String?>(null) }
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), vm::importLyrics)
     val import = {
         vm.lyricTarget = song.id
         picker.launch(arrayOf("*/*"))
     }
+    var lastMode by remember { mutableIntStateOf(t.mode) }
+    var indicatingMode by remember { mutableStateOf(false) }
+    LaunchedEffect(t.mode) {
+        if (lastMode != t.mode) {
+            lastMode = t.mode
+            indicatingMode = true
+            kotlinx.coroutines.delay(1500)
+            indicatingMode = false
+        }
+    }
     val elapsed = rememberPlaybackPosition(t)
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TitleBar("正在播放", back) {
+    Column(
+        Modifier.fillMaxSize().background(playerBackground(song.id, song.album)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        TitleBar(if (indicatingMode) t.modeLabel else "正在播放", back) {
+            Action(Symbol.PlusList, "加入歌单") { adding = song.id }
             Action(Symbol.Import, "导入歌词", onClick = import)
-            Action(Symbol.Queue, "播放队列") { queue = true }
         }
         BoxWithConstraints(
             Modifier.widthIn(max = 1100.dp).fillMaxSize().padding(horizontal = 20.dp)
         ) {
             val media: @Composable (Modifier) -> Unit = { modifier ->
-                MediaPanel(modifier, vm, song.id, elapsed, lyrics, { lyrics = it }, import)
+                MediaPanel(
+                    modifier,
+                    vm,
+                    song.id,
+                    song.album,
+                    elapsed,
+                    lyrics,
+                    { lyrics = it },
+                    import,
+                )
             }
             if (maxWidth >= 680.dp || (maxWidth >= 480.dp && maxHeight < 480.dp)) {
                 Row(
@@ -55,7 +80,7 @@ fun PlayerPage(vm: MusicModel) {
                         Modifier.weight(1f).verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        TransportControls(vm, song, elapsed)
+                        TransportControls(vm, song, elapsed) { queue = true }
                     }
                 }
             } else {
@@ -69,12 +94,13 @@ fun PlayerPage(vm: MusicModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     media(if (compact) Modifier.height(220.dp) else Modifier.weight(1f))
-                    TransportControls(vm, song, elapsed)
+                    TransportControls(vm, song, elapsed) { queue = true }
                 }
             }
         }
     }
     if (queue) QueueSheet(vm) { queue = false }
+    adding?.let { AddToPlaylist(vm, listOf(it)) { adding = null } }
 }
 
 @Composable
@@ -82,6 +108,7 @@ private fun MediaPanel(
     modifier: Modifier,
     vm: MusicModel,
     id: String,
+    album: String,
     elapsed: State<Long>,
     lyrics: Boolean,
     change: (Boolean) -> Unit,
@@ -104,7 +131,16 @@ private fun MediaPanel(
                 } else
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Crossfade(id, label = "切换封面") { key ->
-                            Cover(key, Modifier.size(size), true)
+                            Cover(
+                                key,
+                                Modifier.size(size).clip(RoundedCornerShape(24.dp)).clickable(
+                                    onClickLabel = "查看歌词"
+                                ) {
+                                    change(true)
+                                },
+                                true,
+                                label = album,
+                            )
                         }
                     }
             }

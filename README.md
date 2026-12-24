@@ -2,15 +2,15 @@
 
 <div align="center">
 
-**在手机上听本地音乐，看着歌词跟进度走。**
+**把本地音乐整理成歌单，点一下封面，跟着歌词听。**
 
-[上手指南](docs/guide.md)　·　[插件中心](docs/plugins.md)　·　[开发与验收](docs/build.md)　·　[源码地图](sourcemap/INDEX.md)　·　[桌面版](https://github.com/lyidle/waveleaf-desktop)
+[上手指南](docs/guide.md)　·　[资料导出](docs/library.md)　·　[插件中心](docs/plugins.md)　·　[开发与验收](docs/build.md)　·　[源码地图](sourcemap/INDEX.md)　·　[桌面版](https://github.com/lyidle/waveleaf-desktop)
 
 </div>
 
-| [![安卓封面与播放控制](docs/player.png)](docs/player.png) | [![安卓同步歌词](docs/lyrics.png)](docs/lyrics.png) | [![安卓插件中心 · 明暗配色](docs/plugins.png)](docs/plugins.png) |
+| [![安卓专辑浏览](docs/albums.png)](docs/albums.png) | [![安卓封面与播放控制](docs/player.png)](docs/player.png) | [![安卓同步歌词](docs/lyrics.png)](docs/lyrics.png) |
 | :---: | :---: | :---: |
-| 封面与播放控制 | 同步歌词 | 插件中心 · 明暗配色 |
+| 专辑浏览 | 封面与播放控制 | 同步歌词 |
 
 <p align="center"><sub>Android 16 模拟器实拍 · 演示数据 · 点击图片可查看原图</sub></p>
 
@@ -18,20 +18,23 @@
 
 在「设置 → 应用字体」切换**霞鹜文楷**与 **Mochi Mono**，默认使用文楷。「歌词字体」只影响播放页歌词，换界面字体后仍保留原来的歌词排版。
 
-1. **整理曲库**　在 Android 上选择音乐文件或文件夹。列表按歌曲、专辑、歌手和收藏分类，音频保留在原位置。移出曲库不会删除原文件。
-2. **接着听**　播放时可以打开队列、插入下一首、跳到指定位置。Android 后台播放支持系统媒体控制。
-3. **看歌词**　在 Android 上把 UTF-8 的同名 LRC 和歌曲放在同一文件夹，也能在播放页手动选取。亮色和暗色模式的歌词配色可以分别预览。
+1. **整理曲库**　Android 可选择音乐文件或文件夹。按专辑、歌手或收藏浏览，打开歌曲菜单加入歌单。移出曲库会保留原文件。
+2. **接着听**　左右滑动迷你播放器切歌，点开封面查看歌词、进度和队列。支持下一首播放、单曲循环和随机播放。Android 支持系统媒体控制。
+3. **回顾**　从左上角「音乐库」进入最近播放和收听统计，查看近 7 天、近 30 天、今年或全部记录。
+4. **带到电脑**　Android 在「音乐库 → 导出音乐库资料」保存歌曲信息、收藏、歌单顺序和已关联的歌词。音频仍在原位置。[了解导出内容](docs/library.md)
 
 <details>
-<summary>查看歌曲列表和迷你播放器</summary>
+<summary>查看歌曲列表、收听统计和插件中心</summary>
 
-<p align="center"><img src="docs/library.png" alt="本地曲库" width="320"></p>
+| [![安卓歌曲与迷你播放器](docs/library.png)](docs/library.png) | [![安卓收听统计](docs/statistics.png)](docs/statistics.png) | [![安卓插件中心 · 歌词配色](docs/plugins.png)](docs/plugins.png) |
+| :---: | :---: | :---: |
+| 歌曲与迷你播放器 | 收听统计 | 插件中心 · 歌词配色 |
 
 </details>
 
 ## 版本与平台
 
-当前版本 **0.1.0**。Android 构建号 **104**，通用签名 APK 约 **14.22 MiB**。在 Android 16 x86_64 模拟器上覆盖安装后，系统设置显示应用本体为 **18.93 MB**，不含个人数据和缓存。APK 启用了 R8 和资源收缩，安装占用随设备和系统而变。
+当前版本 **0.1.0**。Android 构建号 **105**，通用签名 APK 约 **14.29 MiB**。在 Android 16 x86_64 模拟器上覆盖安装后，系统设置显示应用本体为 **19.16 MB**，不含个人数据和缓存。APK 启用了 R8 和资源收缩，安装占用随设备和系统而变。
 
 | 平台 | 系统和架构 | 界面与验收范围 |
 | --- | --- | --- |

@@ -68,7 +68,12 @@ private fun WaveLeaf(vm: MusicModel) {
                         PluginPage({ vm.page = Page.Settings }, { vm.palette(it.content) })
                 }
             }
-            val inset = if (vm.page == Page.Library && vm.now != null) 72.dp else 0.dp
+            val inset =
+                when {
+                    vm.page == Page.Player -> 96.dp
+                    vm.page == Page.Library && vm.now != null -> 92.dp
+                    else -> 0.dp
+                }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = inset))
         }
     }

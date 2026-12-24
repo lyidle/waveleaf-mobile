@@ -67,7 +67,6 @@ export class Queue {
       this.state.current = next
       this.state.position = 0
     }
-    this.persist()
   }
 
   advance(forward: boolean, ended: boolean): boolean {

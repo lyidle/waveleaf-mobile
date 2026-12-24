@@ -5,6 +5,7 @@ import androidx.media3.common.*
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import app.waveleaf.mobile.data.Listening
 
 class PlaybackService : MediaSessionService() {
     companion object {
@@ -12,6 +13,7 @@ class PlaybackService : MediaSessionService() {
             private set
     }
 
+    private val history by lazy { Listening(applicationContext) }
     private lateinit var session: MediaSession
 
     override fun onCreate() {
@@ -29,6 +31,16 @@ class PlaybackService : MediaSessionService() {
         player.addListener(
             object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
+                    if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) history.finished()
+                    if (
+                        player.isPlaying &&
+                            events.containsAny(
+                                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                                Player.EVENT_IS_PLAYING_CHANGED,
+                            )
+                    ) {
+                        player.currentMediaItem?.mediaId?.let(history::started)
+                    }
                     if (
                         events.containsAny(
                             Player.EVENT_MEDIA_ITEM_TRANSITION,
@@ -62,6 +74,7 @@ class PlaybackService : MediaSessionService() {
         saveProgress(this, session.player)
         session.player.release()
         session.release()
+        history.close()
         super.onDestroy()
     }
 }

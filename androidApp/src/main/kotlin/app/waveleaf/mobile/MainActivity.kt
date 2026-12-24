@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.unit.dp
 import app.waveleaf.mobile.data.Covers
 import app.waveleaf.mobile.library.Library
 import app.waveleaf.mobile.playback.PlayerPage
@@ -65,7 +66,8 @@ private fun WaveLeaf(vm: MusicModel) {
                         PluginPage({ vm.page = Page.Settings }, { vm.palette(it.content) })
                 }
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            val inset = if (vm.page == Page.Library && vm.now != null) 72.dp else 0.dp
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = inset))
         }
     }
 }

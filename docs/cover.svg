@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 224" role="img">
+  <title>听澜 · WaveLeaf 手机端</title>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2=".45"><stop stop-color="#f4f6ff"/><stop offset="1" stop-color="#d1ecfc"/></linearGradient></defs>
+  <rect width="1200" height="224" rx="28" fill="url(#bg)"/>
+  <g transform="translate(58 53) scale(2.45)">
+  <rect width="48" height="48" rx="10" fill="#4758D0"/>
+  <path d="M12 22V26M18 16V32M24 11V37M30 16V32M36 22V26" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g font-family="system-ui, -apple-system, Segoe UI, Noto Sans CJK SC, sans-serif">
+    <text x="216" y="111" font-size="56" font-weight="700" fill="#202b55">听澜<tspan dx="24" font-size="47">WaveLeaf</tspan></text>
+    <text x="218" y="160" font-size="24" font-weight="600" fill="#46559f">Android    ·    iOS    ·    HarmonyOS</text>
+  </g>
+  <g fill="#5365cf">
+    <rect x="745" y="93.8" width="6" height="34.5" rx="3" opacity="0.44"/>
+    <rect x="757" y="86.0" width="6" height="50.1" rx="3" opacity="0.49"/>
+    <rect x="769" y="78.6" width="6" height="64.7" rx="3" opacity="0.54"/>
+    <rect x="781" y="73.3" width="6" height="75.4" rx="3" opacity="0.59"/>
+    <rect x="793" y="71.3" width="6" height="79.4" rx="3" opacity="0.64"/>
+    <rect x="805" y="73.2" width="6" height="75.6" rx="3" opacity="0.69"/>
+    <rect x="817" y="78.6" width="6" height="64.7" rx="3" opacity="0.73"/>
+    <rect x="829" y="86.3" width="6" height="49.4" rx="3" opacity="0.78"/>
+    <rect x="841" y="94.3" width="6" height="33.5" rx="3" opacity="0.82"/>
+    <rect x="853" y="100.3" width="6" height="21.5" rx="3" opacity="0.85"/>
+    <rect x="865" y="102.5" width="6" height="17.1" rx="3" opacity="0.89"/>
+    <rect x="877" y="99.8" width="6" height="22.3" rx="3" opacity="0.92"/>
+    <rect x="889" y="92.5" width="6" height="37.0" rx="3" opacity="0.94"/>
+    <rect x="901" y="81.8" width="6" height="58.3" rx="3" opacity="0.96"/>
+    <rect x="913" y="70.0" width="6" height="82.0" rx="3" opacity="0.98"/>
+    <rect x="925" y="59.6" width="6" height="102.8" rx="3" opacity="0.99"/>
+    <rect x="937" y="53.0" width="6" height="116.0" rx="3" opacity="1.00"/>
+    <rect x="949" y="51.7" width="6" height="118.5" rx="3" opacity="1.00"/>
+    <rect x="961" y="56.1" width="6" height="109.9" rx="3" opacity="1.00"/>
+    <rect x="973" y="65.0" width="6" height="92.0" rx="3" opacity="0.99"/>
+    <rect x="985" y="76.6" width="6" height="68.9" rx="3" opacity="0.98"/>
+    <rect x="997" y="88.1" width="6" height="45.9" rx="3" opacity="0.96"/>
+    <rect x="1009" y="97.1" width="6" height="27.8" rx="3" opacity="0.94"/>
+    <rect x="1021" y="101.8" width="6" height="18.4" rx="3" opacity="0.92"/>
+    <rect x="1033" y="101.6" width="6" height="18.9" rx="3" opacity="0.89"/>
+    <rect x="1045" y="96.8" width="6" height="28.3" rx="3" opacity="0.85"/>
+    <rect x="1057" y="89.2" width="6" height="43.5" rx="3" opacity="0.82"/>
+    <rect x="1069" y="80.9" width="6" height="60.2" rx="3" opacity="0.78"/>
+    <rect x="1081" y="74.0" width="6" height="74.0" rx="3" opacity="0.73"/>
+    <rect x="1093" y="70.3" width="6" height="81.5" rx="3" opacity="0.69"/>
+    <rect x="1105" y="70.5" width="6" height="81.0" rx="3" opacity="0.64"/>
+    <rect x="1117" y="74.6" width="6" height="72.8" rx="3" opacity="0.59"/>
+    <rect x="1129" y="81.4" width="6" height="59.2" rx="3" opacity="0.54"/>
+    <rect x="1141" y="89.5" width="6" height="43.1" rx="3" opacity="0.49"/>
+    <rect x="1153" y="97.1" width="6" height="27.8" rx="3" opacity="0.44"/>
+  </g>
+</svg>

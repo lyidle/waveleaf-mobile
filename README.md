@@ -1,0 +1,63 @@
+<h1 align="center"><img src="docs/cover.svg" width="100%" alt="听澜 · WaveLeaf 手机版"></h1>
+
+<div align="center">
+
+**在手机上听本地音乐，看着歌词跟进度走。**
+
+[上手指南](docs/guide.md)　·　[插件中心](docs/plugins.md)　·　[开发与验收](docs/build.md)　·　[源码地图](sourcemap/INDEX.md)　·　[桌面版](https://github.com/lyidle/waveleaf-desktop)
+
+</div>
+
+| [![安卓封面与播放控制](docs/player.png)](docs/player.png) | [![安卓同步歌词](docs/lyrics.png)](docs/lyrics.png) | [![安卓插件中心 · 明暗配色](docs/plugins.png)](docs/plugins.png) |
+| :---: | :---: | :---: |
+| 封面与播放控制 | 同步歌词 | 插件中心 · 明暗配色 |
+
+<p align="center"><sub>Android 16 模拟器实拍 · 演示数据 · 点击图片可查看原图</sub></p>
+
+## 从一首歌开始
+
+1. **整理曲库**　在 Android 上选择音乐文件或文件夹。列表按歌曲、专辑、歌手和收藏分类，音频保留在原位置。移出曲库不会删除原文件。
+2. **接着听**　播放时可以打开队列、插入下一首、跳到指定位置。Android 后台播放支持系统媒体控制。
+3. **看歌词**　在 Android 上把 UTF-8 的同名 LRC 和歌曲放在同一文件夹，也能在播放页手动选取。亮色和暗色模式的歌词配色可以分别预览。
+
+<details>
+<summary>查看歌曲列表和迷你播放器</summary>
+
+<p align="center"><img src="docs/library.png" alt="本地曲库" width="320"></p>
+
+</details>
+
+## 版本与平台
+
+当前版本 **0.1.0**。Android 构建号 **103**，通用签名 APK 约 **1.93 MiB**。在 Android 16 x86_64 模拟器上覆盖安装后，系统设置显示应用本体为 **5.85 MB**，不含个人数据和缓存。APK 启用了 R8 和资源收缩，安装占用随设备和系统而变。
+
+| 平台 | 系统和架构 | 界面与验收范围 |
+| --- | --- | --- |
+| Android | 8.0 起，API 26–36，目标 API 36 | Jetpack Compose。已在 Android 8.0 和 16 的 x86_64 模拟器安装正式包，检查启动和横竖屏，另在 16 检查夜间模式和覆盖升级。 |
+| iOS | 16.0 起，arm64 设备，Apple 芯片和 Intel 模拟器目标 | SwiftUI。Swift 语法和存储逻辑已检查，完整构建和签名需在 Xcode 验证。 |
+| 鸿蒙手机 | HarmonyOS 5.1.0，API 18，arm64-v8a | ArkUI 与 Kotlin/Native。已构建未签名 HAP，设备运行需要本地签名。 |
+
+三个客户端使用 Kotlin Multiplatform 共享业务规则，分别使用平台文件选择器与本机存储。手机和电脑可以订阅同一类插件，个人数据分别保存在各设备上。
+
+## 插件中心
+
+打开 **设置 → 插件中心**，预览同一套歌词配色在浅色和深色背景上的效果。订阅后到「已安装」启用，播放页会应用所选配色。
+
+离线时仍可使用内置目录和已订阅内容。遇到标识相同、来源或作者不同的插件，应用会保留原订阅，可点「查看旧版」核对。更新与卸载由你决定。
+
+想分享自己的作品，可以从[内置目录](plugins/catalog.tsv)复制一条记录，按[插件制作与投稿](docs/plugins.md)校验并提交到[社区目录](https://github.com/lyidle/waveleaf-desktop/blob/main/plugins/catalog.tsv)。插件只保存颜色值，不运行第三方脚本。
+
+## 开发与签名
+
+准备 Node.js 20 或更新版本、JDK 17、Android SDK 36 和 Build Tools 35.0.0。Windows 运行 [`.\scripts\dev.ps1`](scripts/dev.ps1)，其他平台使用同一个 [Node.js 菜单](scripts/dev.mjs)。
+
+```sh
+node scripts/dev.mjs
+node scripts/dev.mjs check
+node scripts/dev.mjs android-qa --plan
+node scripts/dev.mjs release
+```
+
+开发包使用 `app.waveleaf.mobile.dev`，可与正式包 `app.waveleaf.mobile` 共存。正式包签名只在本机进行，仓库仅保存[发布证书指纹](scripts/signing/android.sha256)。环境配置、隔离模拟器、验签步骤和其他平台构建见[构建指南](docs/build.md)。
+
+[维护约定](AGENTS.md) · [GPL-3.0-only](LICENSE) · [第三方许可](THIRD-PARTY.txt)

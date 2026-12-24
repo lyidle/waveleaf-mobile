@@ -30,13 +30,12 @@ struct MusicLibrary: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("音乐库", selection: $scope) {
-                    ForEach(Scope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented).padding(.horizontal).padding(.vertical, 10)
+                Segments("音乐库", Scope.allCases.map { ($0, $0.rawValue) }, selection: $scope)
+                    .padding(.horizontal).padding(.vertical, 10)
                 library.frame(maxWidth: .infinity, maxHeight: .infinity)
                     .animation(reduce ? nil : .easeInOut(duration: 0.17), value: scope)
             }
-            .navigationTitle("音乐库")
+            .appNavigationTitle("音乐库")
             .searchable(text: $query, prompt: "搜索歌曲、歌手或专辑")
             .toolbar {
                 ToolbarItemGroup(placement: .navigationBarTrailing) {

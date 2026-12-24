@@ -37,7 +37,7 @@ struct NowPlaying: View {
                     }
                 }
                 .padding(.horizontal, 20).padding(.bottom, 12)
-                .navigationTitle("正在播放").navigationBarTitleDisplayMode(.inline)
+                .appNavigationTitle("正在播放").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
                         Button { dismiss() } label: { Label("收起", systemImage: "chevron.down") }
@@ -80,7 +80,7 @@ struct NowPlaying: View {
         VStack(spacing: 12) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: current.title).font(.title3.bold())
+                    Text(verbatim: current.title).appFont(.title3).bold()
                     Text(verbatim: current.artist + " · " + current.album).foregroundStyle(.secondary)
                 }.lineLimit(1)
                 Spacer()
@@ -146,7 +146,7 @@ private struct QueueSheet: View {
                     }
                 }
             }
-            .navigationTitle("播放队列").navigationBarTitleDisplayMode(.inline)
+            .appNavigationTitle("播放队列").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("完成") { dismiss() } }
         }
     }

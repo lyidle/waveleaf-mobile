@@ -55,6 +55,8 @@ private fun WaveLeaf(vm: MusicModel) {
                             { vm.page = Page.License },
                         ) {
                             Panel {
+                                FontChoice(FontTarget.Lyrics)
+                                HorizontalDivider()
                                 Text("歌词配色")
                                 Secondary(if (vm.lyricColor.isBlank()) "默认配色" else "已应用插件配色")
                                 if (vm.lyricColor.isNotBlank())

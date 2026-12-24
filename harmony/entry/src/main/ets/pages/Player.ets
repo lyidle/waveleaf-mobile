@@ -1,5 +1,6 @@
 import { common, ConfigurationConstant } from '@kit.AbilityKit'
 import { request } from '../common/Core'
+import { FontSettings } from '../common/FontSettings'
 import { Rows } from '../common/Rows'
 import { Action, Header, Segmented, EmptyState } from '../common/Controls'
 import { atomicWrite, choose, read, readOptional } from '../common/Files'
@@ -11,6 +12,8 @@ import { session } from '../music/Session'
 @Entry
 @Component
 struct Player {
+  @StorageProp('uiFont') uiFont: string = ''
+  @StorageProp('lyricFont') lyricFont: string = ''
   private context = this.getUIContext().getHostContext() as common.UIAbilityContext
   private scroller: Scroller = new Scroller()
   private dark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK
@@ -30,6 +33,7 @@ struct Player {
   @State colors: string = ''
   @State preview: number = -1
   @State showQueue: boolean = false
+  @State showFonts: boolean = false
   @State mode: string = ''
   private modes: string[] = ['order', 'loop', 'one', 'shuffle']
   private captions: string[] = ['顺序播放', '列表循环', '单曲循环', '随机播放']
@@ -125,11 +129,18 @@ struct Player {
   }
 
   @Builder
+  lyricSettings() {
+    Column() {
+      FontSettings({ lyricsOnly: true })
+    }.width('100%').padding(18)
+  }
+
+  @Builder
   queuePanel() {
     List({ space: 10 }) {
       LazyForEach(this.upcoming, (item: Track) => {
         ListItem() {
-          Text(item.title).fontSize(16).height(52).width('100%').maxLines(1)
+          Text(item.title).fontFamily(this.uiFont).fontSize(16).height(52).width('100%').maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .fontColor(item.key === this.current ? $r('app.color.primary') : $r('app.color.ink'))
             .onClick(() => {
@@ -163,7 +174,7 @@ struct Player {
       List({ space: 18, scroller: this.scroller }) {
         LazyForEach(this.lyrics, (line: Line, index: number) => {
           ListItem() {
-            Text(line.text).fontSize(19).lineHeight(28).width('100%')
+            Text(line.text).fontFamily(this.lyricFont).fontSize(19).lineHeight(28).width('100%')
               .fontWeight(index === this.active ? FontWeight.Bold : FontWeight.Regular)
               .fontColor(lyricColor(this.colors, this.dark, index === this.active))
               .onClick(() => {
@@ -185,10 +196,10 @@ struct Player {
   @Builder
   playback() {
     Column({ space: 10 }) {
-      Text(this.track.title).fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).maxLines(1)
-      Text(this.track.artist + ' · ' + this.track.album).fontSize(15).fontColor($r('app.color.sub')).maxLines(1)
+      Text(this.track.title).fontFamily(this.uiFont).fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).maxLines(1)
+      Text(this.track.artist + ' · ' + this.track.album).fontFamily(this.uiFont).fontSize(15).fontColor($r('app.color.sub')).maxLines(1)
       Row() {
-        Text(request('clock', '', '', this.preview >= 0 ? this.preview : this.elapsed))
+        Text(request('clock', '', '', this.preview >= 0 ? this.preview : this.elapsed)).fontFamily(this.uiFont)
           .fontColor($r('app.color.sub')).fontSize(12)
         Slider({ value: this.preview >= 0 ? this.preview : this.elapsed, min: 0, max: Math.max(1, this.duration) })
           .enabled(this.duration > 0).layoutWeight(1).selectedColor($r('app.color.primary'))
@@ -200,7 +211,7 @@ struct Player {
               this.preview = value
             }
           })
-        Text(request('clock', '', '', this.duration)).fontSize(12).fontColor($r('app.color.sub'))
+        Text(request('clock', '', '', this.duration)).fontFamily(this.uiFont).fontSize(12).fontColor($r('app.color.sub'))
       }.width('100%')
       Row({ space: 14 }) {
         Action({ text: '上一首', tap: () => session.advance(false) })
@@ -208,12 +219,16 @@ struct Player {
         Action({ text: '下一首', tap: () => session.advance(true) })
       }
       Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.Center }) {
-        Button(this.captions[Math.max(0, this.modes.indexOf(this.mode))]).bindMenu(this.options())
+        Button(this.captions[Math.max(0, this.modes.indexOf(this.mode))]).fontFamily(this.uiFont).bindMenu(this.options())
           .backgroundColor(Color.Transparent).fontColor($r('app.color.sub')).fontSize(14)
         Action({ text: '播放队列', tap: () => {
           this.upcoming.replace(session.order())
           this.showQueue = true
         } })
+        if (this.tab === 1) {
+          Action({ text: '歌词字体', tap: () => this.showFonts = true })
+            .bindSheet($$this.showFonts, this.lyricSettings(), { height: SheetSize.FIT_CONTENT })
+        }
         if (this.colors) {
           Action({ text: '默认配色', tap: () => {
             try {

@@ -8,6 +8,7 @@ private func ink(_ content: String, dark: Bool, current: Bool) -> Color {
 }
 
 struct ColorSample: View {
+    @EnvironmentObject private var fonts: FontSettings
     @Environment(\.colorScheme) private var scheme
     let palette: String
 
@@ -15,11 +16,14 @@ struct ColorSample: View {
         VStack(spacing: 8) {
             Text("海风吹过耳边").bold().foregroundStyle(ink(palette, dark: scheme == .dark, current: true))
             Text("远处灯火渐亮").foregroundStyle(ink(palette, dark: scheme == .dark, current: false))
-        }.padding(.vertical)
+        }.appFont(.body, target: .lyrics)
+            .onAppear { fonts.restore(.lyrics) }
+            .padding(.vertical)
     }
 }
 
 struct LyricLines: View {
+    @EnvironmentObject private var fonts: FontSettings
     @EnvironmentObject private var player: Player
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -37,7 +41,7 @@ struct LyricLines: View {
                         Button {
                             if lyrics.timed { player.seek(rows[index].milliseconds) }
                         } label: {
-                            Text(verbatim: rows[index].text).font(.title3)
+                            Text(verbatim: rows[index].text).appFont(.title3, target: .lyrics)
                                 .fontWeight(index == active ? .bold : .regular)
                                 .foregroundStyle(ink(palette, dark: scheme == .dark, current: index == active))
                                 .multilineTextAlignment(.leading)
@@ -46,6 +50,7 @@ struct LyricLines: View {
                     }
                 }.padding(.vertical, 40)
             }
+            .onAppear { fonts.restore(.lyrics) }
             .onReceive(clock.$position) { time in
                 let next = Int(lyrics.index(position: time))
                 guard next != active else { return }

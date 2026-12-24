@@ -4,6 +4,7 @@ import { session } from './Session'
 
 @Component
 export struct TrackList {
+  @StorageProp('uiFont') uiFont: string = ''
   @Prop @Watch('refresh') rows: Track[] = []
   private visible = new Rows<Track>()
   @StorageProp('currentKey') current: string = ''
@@ -24,14 +25,19 @@ export struct TrackList {
         ListItem() {
           Row({ space: 12 }) {
             Row({ space: 12 }) {
-              Text(row.title.slice(0, 1)).fontSize(20).fontWeight(FontWeight.Medium)
+              Text(row.title.slice(0, 1)).fontFamily(this.uiFont).fontSize(20).fontWeight(FontWeight.Medium)
                 .width(44).height(44).textAlign(TextAlign.Center).borderRadius(10)
                 .backgroundColor($r('app.color.tint')).fontColor($r('app.color.primary'))
               Column({ space: 5 }) {
-                Text((row.favorite ? '♥  ' : '') + row.title).fontSize(16).maxLines(1)
+                Text() {
+                  if (row.favorite) {
+                    Span('♥  ')
+                  }
+                  Span(row.title).fontFamily(this.uiFont)
+                }.fontSize(16).maxLines(1)
                   .fontColor(this.current === row.key ? $r('app.color.primary') : $r('app.color.ink'))
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
-                Text(row.artist + ' · ' + row.album).fontSize(13).fontColor($r('app.color.sub'))
+                Text(row.artist + ' · ' + row.album).fontFamily(this.uiFont).fontSize(13).fontColor($r('app.color.sub'))
                   .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
               }.layoutWeight(1).alignItems(HorizontalAlign.Start)
             }.layoutWeight(1).height(60)

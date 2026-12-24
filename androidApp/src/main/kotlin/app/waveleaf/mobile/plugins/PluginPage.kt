@@ -189,6 +189,7 @@ private fun PluginCard(
         AnimatedVisibility(detail) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Secondary(p.id)
+                val lyricFont = lyricFont()
                 for (dark in listOf(false, true)) {
                     Surface(
                         color = Color(if (dark) 0xff171920 else 0xfff5f5f7),
@@ -197,10 +198,12 @@ private fun PluginCard(
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
                             Text(
                                 "海风吹过耳边",
+                                fontFamily = lyricFont,
                                 color = Color(0xff000000L + lyricColor(p.content, dark, true)),
                             )
                             Text(
                                 "远处灯火渐亮",
+                                fontFamily = lyricFont,
                                 color = Color(0xff000000L + lyricColor(p.content, dark, false)),
                             )
                         }

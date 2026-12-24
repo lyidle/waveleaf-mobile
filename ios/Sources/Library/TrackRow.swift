@@ -14,9 +14,9 @@ struct TrackRow: View {
                 HStack(spacing: 12) {
                     Artwork(track: track).frame(width: 48, height: 48)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: track.title).font(.headline).foregroundStyle(
+                        Text(verbatim: track.title).appFont(.headline).foregroundStyle(
                             player.current?.id == track.id ? Color.accentInk : Color.primary)
-                        Text(verbatim: track.artist + " · " + track.album).font(.subheadline).foregroundStyle(.secondary)
+                        Text(verbatim: track.artist + " · " + track.album).appFont(.subheadline).foregroundStyle(.secondary)
                     }.lineLimit(1)
                     Spacer()
                 }.contentShape(Rectangle())
@@ -52,7 +52,7 @@ struct GroupSheet: View {
         NavigationStack {
             List(tracks) { track in TrackRow(track: track, list: tracks, detail: .constant(nil), showGroups: false) }
                 .listStyle(.plain)
-                .navigationTitle(group.name).navigationBarTitleDisplayMode(.inline)
+                .appNavigationTitle(group.name).navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("完成") { dismiss() } }
         }
     }

@@ -10,10 +10,7 @@ struct ListeningPanel: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Picker("播放内容", selection: $showLyrics) {
-                Text("封面").tag(false)
-                Text("歌词").tag(true)
-            }.pickerStyle(.segmented)
+            Segments("播放内容", [(false, "封面"), (true, "歌词")], selection: $showLyrics)
             ZStack {
                 if !showLyrics {
                     GeometryReader { frame in

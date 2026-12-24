@@ -9,6 +9,7 @@ import { session } from '../music/Session'
 @Entry
 @Component
 struct Index {
+  @StorageProp('uiFont') uiFont: string = ''
   private context = this.getUIContext().getHostContext() as common.UIAbilityContext
   private tracks: Track[] = []
   @State filtered: Track[] = []
@@ -151,7 +152,7 @@ struct Index {
   @Builder
   collection() {
     Column({ space: 14 }) {
-      Text(this.detail).fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+      Text(this.detail).fontFamily(this.uiFont).fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
       Column() {
         TrackList({ rows: this.members, actions: (row: Track) => this.actions(row), selected: () => this.sheet = false })
       }.layoutWeight(1)
@@ -163,13 +164,14 @@ struct Index {
       Header({ title: '音乐库', back: false, action: '设置',
         tap: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' }) })
       Row({ space: 10 }) {
-        Search({ value: this.query, placeholder: '搜索音乐' }).layoutWeight(1).height(44)
+        Search({ value: this.query, placeholder: '搜索音乐' })
+          .textFont({ family: this.uiFont }).placeholderFont({ family: this.uiFont }).layoutWeight(1).height(44)
           .onChange((value: string) => {
             this.query = value
             clearTimeout(this.pending)
             this.pending = setTimeout(() => this.filter(), 150)
           })
-        Button(this.busy ? '导入中…' : '导入').fontColor($r('app.color.on_primary'))
+        Button(this.busy ? '导入中…' : '导入').fontFamily(this.uiFont).fontColor($r('app.color.on_primary'))
           .backgroundColor($r('app.color.primary')).fontSize(14).enabled(!this.busy)
           .bindMenu([{ value: '引用原文件', action: () => this.add(false) },
             { value: '保存离线副本', action: () => this.add(true) }])
@@ -192,7 +194,7 @@ struct Index {
       }
       if (this.current) {
         Row({ space: 6 }) {
-          Text(this.title).layoutWeight(1).maxLines(1).fontColor($r('app.color.ink')).height(50)
+          Text(this.title).fontFamily(this.uiFont).layoutWeight(1).maxLines(1).fontColor($r('app.color.ink')).height(50)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .onClick(() => this.getUIContext().getRouter().pushUrl({ url: 'pages/Player' }))
           Action({ text: this.playing ? '暂停' : '播放', primary: true, tap: () => session.toggle() })

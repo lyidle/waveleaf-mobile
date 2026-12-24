@@ -61,6 +61,7 @@ async function cover(path: string, edge: number): Promise<image.PixelMap> {
 
 @Component
 export struct Artwork {
+  @StorageProp('uiFont') uiFont: string = ''
   track: Track = new Track()
   edge: number = 512
   round: boolean = false
@@ -104,7 +105,7 @@ export struct Artwork {
         Image(this.value).objectFit(ImageFit.Cover).width('100%').height('100%')
           .transition(TransitionEffect.OPACITY.animation({ duration: 170 }))
       } else {
-        Text((this.label || this.track.title).slice(0, 1)).fontSize(32).fontColor($r('app.color.primary'))
+        Text((this.label || this.track.title).slice(0, 1)).fontFamily(this.uiFont).fontSize(32).fontColor($r('app.color.primary'))
       }
     }.width('100%').aspectRatio(1).backgroundColor($r('app.color.tint'))
       .borderRadius(this.round ? '50%' : 14).clip(true)

@@ -70,6 +70,7 @@ fun LyricList(
     }
     val colors = MaterialTheme.colorScheme
     val dark = LocalDark.current
+    val lyricFont = lyricFont()
     val swatch =
         remember(palette, dark) { listOf(false, true).map { lyricColor(palette, dark, it) } }
     val index by remember(lyrics, position) { derivedStateOf { lyrics.index(position.value) } }
@@ -103,6 +104,7 @@ fun LyricList(
                         .padding(vertical = 12.dp),
                     textAlign = TextAlign.Center,
                     color = color,
+                    fontFamily = lyricFont,
                     fontSize = 19.sp,
                     lineHeight = 28.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,

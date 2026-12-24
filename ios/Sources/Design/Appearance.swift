@@ -12,17 +12,16 @@ extension Color {
 
 struct SettingsScreen: View {
     @AppStorage("appearance") private var appearance = 0
-    @Environment(\.accessibilityReduceMotion) private var reduce
     @EnvironmentObject private var plugins: PluginStore
 
     var body: some View {
         Form {
             Section("外观") {
-                Picker("主题", selection: $appearance.animation(reduce ? nil : .easeInOut(duration: 0.18))) {
-                    Text("跟随系统").tag(0)
-                    Text("浅色").tag(1)
-                    Text("深色").tag(2)
-                }.pickerStyle(.segmented)
+                Segments("主题", [(0, "跟随系统"), (1, "浅色"), (2, "深色")], selection: $appearance)
+                FontChoice(target: .app)
+            }
+            Section("播放") {
+                FontChoice(target: .lyrics)
             }
             Section {
                 NavigationLink {
@@ -37,7 +36,7 @@ struct SettingsScreen: View {
                 NavigationLink("源代码与许可") { LicenseView() }
             }
         }
-        .navigationTitle("设置").navigationBarTitleDisplayMode(.inline)
+        .appNavigationTitle("设置").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -49,8 +48,8 @@ struct EmptyState: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 36)).foregroundStyle(Color.accentInk)
-            Text(title).font(.headline)
-            Text(detail).font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Text(title).appFont(.headline)
+            Text(detail).appFont(.subheadline).multilineTextAlignment(.center).foregroundStyle(.secondary)
         }
         .padding(24)
         .frame(maxWidth: .infinity)

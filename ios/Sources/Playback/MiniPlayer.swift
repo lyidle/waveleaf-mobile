@@ -10,8 +10,8 @@ struct MiniPlayer: View {
                 HStack(spacing: 12) {
                     Artwork(track: track).frame(width: 46, height: 46)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: track.title).font(.headline)
-                        Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary)
+                        Text(verbatim: track.title).appFont(.headline)
+                        Text(verbatim: track.artist).appFont(.subheadline).foregroundStyle(.secondary)
                     }.lineLimit(1)
                     Spacer()
                 }.contentShape(Rectangle())

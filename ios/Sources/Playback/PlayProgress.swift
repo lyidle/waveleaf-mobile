@@ -20,7 +20,7 @@ struct PlayProgress: View {
                 Text(Music.shared.clock(milliseconds: Int64(value)))
                 Spacer()
                 Text(Music.shared.clock(milliseconds: duration))
-            }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }.appFont(.caption).monospacedDigit().foregroundStyle(.secondary)
         }
     }
 }

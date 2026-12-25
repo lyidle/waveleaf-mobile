@@ -16,8 +16,14 @@ object Covers {
     private val missing = LruCache<String, Boolean>(200)
     private val decoder = Dispatchers.IO.limitedParallelism(2)
 
-    suspend fun get(context: Context, id: String, width: Int): Bitmap? =
-        withContext(decoder) {
+    fun cached(id: String, width: Int) = cache.get("$width:$id")
+
+    suspend fun get(context: Context, id: String, width: Int): Bitmap? {
+        cached(id, width)?.let {
+            return it
+        }
+        if (missing.get(id) == true) return null
+        return withContext(decoder) {
             val key = "$width:$id"
             cache.get(key)?.let {
                 return@withContext it
@@ -47,6 +53,10 @@ object Covers {
                 meta.release()
             }
         }
+    }
 
-    fun trim() = cache.evictAll()
+    fun trim() {
+        cache.evictAll()
+        missing.evictAll()
+    }
 }

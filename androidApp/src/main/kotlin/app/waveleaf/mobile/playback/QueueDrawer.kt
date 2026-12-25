@@ -27,17 +27,34 @@ internal fun QueueDrawer(vm: MusicModel, content: @Composable (openQueue: () -> 
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    val showing = drawer.isOpen || drawer.targetValue == DrawerValue.Open
+    var preparing by remember { mutableStateOf(false) }
+    val showing = preparing || drawer.isOpen || drawer.targetValue == DrawerValue.Open
     val available = vm.now != null && (vm.page == Page.Player || vm.page == Page.Library)
     val open = {
-        if (available && !drawer.isOpen) {
+        if (available && !showing && !drawer.isAnimationRunning) {
             focus.clearFocus()
-            scope.launch { drawer.open() }
+            preparing = true
         }
+    }
+    val close = {
+        preparing = false
+        scope.launch { drawer.close() }
         Unit
     }
-    LaunchedEffect(available) {
-        if (!available) drawer.snapTo(DrawerValue.Closed)
+
+    LaunchedEffect(available, preparing) {
+        if (!available) {
+            preparing = false
+            drawer.close()
+        } else if (preparing) {
+            try {
+                // Let the first visible rows compose and center before starting the slide.
+                withFrameNanos {}
+                drawer.open()
+            } finally {
+                preparing = false
+            }
+        }
     }
 
     val direction = LocalLayoutDirection.current
@@ -59,13 +76,9 @@ internal fun QueueDrawer(vm: MusicModel, content: @Composable (openQueue: () -> 
                         drawerContainerColor = MaterialTheme.colorScheme.surface,
                     ) {
                         CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                            // Never compose an off-screen copy of the list while browsing.
-                            if (
-                                drawer.isOpen ||
-                                    drawer.isAnimationRunning ||
-                                    drawer.targetValue == DrawerValue.Open
-                            ) {
-                                QueueContents(vm) { scope.launch { drawer.close() } }
+                            // Release the list as soon as the closing gesture settles.
+                            if (showing || drawer.isAnimationRunning) {
+                                QueueContents(vm, close)
                             }
                         }
                     }
@@ -86,7 +99,7 @@ internal fun QueueDrawer(vm: MusicModel, content: @Composable (openQueue: () -> 
         }
     }
     // A drawer opened over the player, search or a subfolder owns the first Back.
-    BackHandler(showing) { scope.launch { drawer.close() } }
+    BackHandler(showing, onBack = close)
 }
 
 internal val LocalQueueOpen = compositionLocalOf { false }

@@ -8,7 +8,7 @@
 | --- | --- | ---: |
 | [共享业务](#共享业务) | 曲库筛选和分组、歌单排序、顺序与随机队列、歌词、标签和配色插件 | 10 |
 | [测试](#测试) | 共享层与桥接、Android 单元测试和模拟器数据库回归、Swift 存储回归 | 14 |
-| [安卓应用](#安卓应用) | 首字母索引、歌曲多选、侧滑队列、歌单与统计、歌词和资料导出 | 57 |
+| [安卓应用](#安卓应用) | 首字母定位与连续拖动、歌曲多选、侧滑队列、封面按需加载、歌单与统计、歌词和资料导出 | 59 |
 | [苹果应用](#苹果应用) | SwiftUI 界面、本地存储、系统文件选择与 ZIP 导出 | 40 |
 | [鸿蒙应用](#鸿蒙应用) | ArkUI 界面、生命周期、文件选择与 ZIP 导出、原生接口 | 47 |
 | [鸿蒙共享层](#鸿蒙共享层) | Kotlin/Native 静态库、业务入口、ArkTS 桥接协议 | 4 |
@@ -52,7 +52,7 @@
 
 ## 安卓应用
 
-首字母索引、歌曲多选、侧滑队列、歌单与统计、歌词和资料导出
+首字母定位与连续拖动、歌曲多选、侧滑队列、封面按需加载、歌单与统计、歌词和资料导出
 
 - [androidApp/build.gradle.kts](../androidApp/build.gradle.kts)
 - [androidApp/src/main/AndroidManifest.xml](../androidApp/src/main/AndroidManifest.xml)
@@ -74,6 +74,7 @@
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Collections.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Collections.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Cover.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Cover.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/FolderList.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/FolderList.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/IndexTouches.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/IndexTouches.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Library.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Library.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/LibraryDialogs.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/LibraryDialogs.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/LoadingTracks.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/LoadingTracks.kt)
@@ -81,6 +82,7 @@
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/PlaylistSheet.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/PlaylistSheet.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Sections.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Sections.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/Sleeve.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/Sleeve.kt)
+- [androidApp/src/main/kotlin/app/waveleaf/mobile/library/SongColumn.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/SongColumn.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/SongRail.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/SongRail.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/SongRow.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/SongRow.kt)
 - [androidApp/src/main/kotlin/app/waveleaf/mobile/library/StatisticsSheet.kt](../androidApp/src/main/kotlin/app/waveleaf/mobile/library/StatisticsSheet.kt)

@@ -11,6 +11,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.waveleaf.mobile.MusicModel
 import app.waveleaf.mobile.library.BasicSong
+import app.waveleaf.mobile.library.SongColumn
 import app.waveleaf.mobile.ui.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -55,8 +56,7 @@ internal fun QueueContents(vm: MusicModel, close: () -> Unit) {
         Action(Symbol.Close, "关闭播放队列", onClick = close)
     }
     HorizontalDivider()
-    LazyColumn(
-        Modifier.fillMaxSize().edgeScrollbar(state),
+    SongColumn(
         state = state,
         contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 10.dp, bottom = 12.dp),
     ) {

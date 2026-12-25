@@ -12,7 +12,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.waveleaf.mobile.data.Covers
-import app.waveleaf.mobile.ui.*
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun Cover(
@@ -27,9 +27,16 @@ fun Cover(
     val app = LocalContext.current.applicationContext
     val colors = MaterialTheme.colorScheme
     key(id, large, medium, others) {
+        val pixels = if (large) 640 else if (medium) 320 else 128
+        val moving = LocalSongMotion.current
+        val ready = remember { Covers.cached(id, pixels)?.asImageBitmap() }
         val bitmap by
-            produceState<ImageBitmap?>(null) {
-                val pixels = if (large) 640 else if (medium) 320 else 128
+            produceState(ready, moving) {
+                if (value != null) return@produceState
+                // Let composition cancel transient rows before any media I/O.
+                if (moving?.value == true) {
+                    snapshotFlow { moving.value }.first { !it }
+                }
                 value =
                     (Covers.get(app, id, pixels)
                             ?: others.firstNotNullOfOrNull { Covers.get(app, it, pixels) })

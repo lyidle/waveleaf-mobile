@@ -60,7 +60,7 @@
     },
     {
       "name": "安卓应用",
-      "summary": "首字母索引、歌曲多选、侧滑队列、歌单与统计、歌词和资料导出",
+      "summary": "首字母定位与连续拖动、歌曲多选、侧滑队列、封面按需加载、歌单与统计、歌词和资料导出",
       "prefixes": [
         "androidApp/src/main/",
         "androidApp/build.gradle.kts"

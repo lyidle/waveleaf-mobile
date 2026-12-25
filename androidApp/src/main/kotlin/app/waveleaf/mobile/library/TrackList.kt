@@ -72,6 +72,7 @@ internal fun TrackList(
     }
     val rows = sorted.rows
     val scroll = rememberLazyListState()
+    val scrubbing = remember { mutableStateOf(false) }
     val end = if (sorted.jumps.size > 1) 46.dp else 10.dp
     val batch = remember(rows) { TrackSelection(rows) }
     BackHandler(enabled = batch.enabled && !LocalQueueOpen.current) { batch.dismiss() }
@@ -85,9 +86,9 @@ internal fun TrackList(
             )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(
-                Modifier.fillMaxSize().edgeScrollbar(scroll),
+            SongColumn(
                 state = scroll,
+                scrubbing = scrubbing,
                 contentPadding = PaddingValues(start = 8.dp, end = end, bottom = 14.dp),
             ) {
                 item {
@@ -142,7 +143,7 @@ internal fun TrackList(
                         )
                 }
             }
-            SongRail(sorted, scroll, Modifier.align(Alignment.CenterEnd))
+            SongRail(sorted, scroll, Modifier.align(Alignment.CenterEnd)) { scrubbing.value = it }
         }
     }
 }

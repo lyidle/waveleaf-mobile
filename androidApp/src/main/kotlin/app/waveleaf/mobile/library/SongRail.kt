@@ -3,8 +3,6 @@ package app.waveleaf.mobile.library
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -31,9 +29,15 @@ import kotlinx.coroutines.launch
 private const val HEADER = 1
 
 @Composable
-internal fun SongRail(index: TitleIndex, state: LazyListState, modifier: Modifier) {
+internal fun SongRail(
+    index: TitleIndex,
+    state: LazyListState,
+    modifier: Modifier,
+    onScrub: (Boolean) -> Unit,
+) {
     if (index.jumps.size < 2) return
     val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
     var expanded by rememberSaveable { mutableStateOf(false) }
     val dragging by state.interactionSource.collectIsDraggedAsState()
     var requested by remember(index, expanded) { mutableIntStateOf(-1) }
@@ -89,8 +93,13 @@ internal fun SongRail(index: TitleIndex, state: LazyListState, modifier: Modifie
                         height,
                         step,
                         if (requested >= 0) requested else selected,
+                        select = { slot ->
+                            requested = slot
+                            scope.launch { state.animateScrollToItem(index.itemAt(slot)) }
+                        },
                     ) { slot ->
                         if (slot >= 0) requested = slot
+                        onScrub(slot >= 0)
                         finger = slot
                     }
                 }
@@ -117,6 +126,8 @@ internal fun SongRail(index: TitleIndex, state: LazyListState, modifier: Modifie
     }
 }
 
+private fun TitleIndex.itemAt(slot: Int): Int = if (slot == 0) 0 else jumps[slot].position + HEADER
+
 @Composable
 private fun JumpTargets(
     index: TitleIndex,
@@ -124,6 +135,7 @@ private fun JumpTargets(
     height: Dp,
     step: Dp,
     active: Int,
+    select: (Int) -> Unit,
     preview: (Int) -> Unit,
 ) {
     val jumps = index.jumps
@@ -131,7 +143,6 @@ private fun JumpTargets(
     val spacing = ceil(18.dp / step).toInt().coerceAtLeast(1)
     val glyphSize = with(LocalDensity.current) { 11.dp.toSp() }
     val line = with(LocalDensity.current) { 13.dp.toSp() }
-    val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val platform = LocalViewConfiguration.current
     // Each initial is part of one continuous scrubber. The default 48 dp
@@ -149,28 +160,9 @@ private fun JumpTargets(
                 jumps,
                 state,
             ) {
-                awaitEachGesture {
-                    var last = -1
-                    fun jump(y: Float) {
-                        val slot = (y / size.height * jumps.size).toInt().coerceIn(jumps.indices)
-                        if (slot == last) return
-                        last = slot
-                        preview(slot)
-                        state.requestScrollToItem(
-                            if (slot == 0) 0 else jumps[slot].position + HEADER
-                        )
-                    }
-                    val down = awaitFirstDown()
-                    down.consume()
-                    jump(down.position.y)
-                    while (true) {
-                        val change =
-                            awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed || change.isConsumed) break
-                        change.consume()
-                        jump(change.position.y)
-                    }
-                    preview(-1)
+                followIndex(jumps.size, select) { slot ->
+                    preview(slot)
+                    if (slot >= 0) state.requestScrollToItem(index.itemAt(slot))
                 }
             },
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -182,11 +174,7 @@ private fun JumpTargets(
                         selected = active == i
                         role = Role.Button
                         onClick(label = "跳至${jump.label}") {
-                            preview(i)
-                            preview(-1)
-                            scope.launch {
-                                state.animateScrollToItem(if (i == 0) 0 else jump.position + HEADER)
-                            }
+                            select(i)
                             true
                         }
                     },

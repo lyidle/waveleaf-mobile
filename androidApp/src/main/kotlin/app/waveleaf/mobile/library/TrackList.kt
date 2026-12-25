@@ -1,5 +1,7 @@
 package app.waveleaf.mobile.library
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -11,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import app.waveleaf.mobile.*
 import app.waveleaf.mobile.core.*
 import app.waveleaf.mobile.data.Playlist
+import app.waveleaf.mobile.playback.LocalQueueOpen
 import app.waveleaf.mobile.ui.*
 
 @Composable
@@ -21,7 +24,7 @@ internal fun EmptyLibrary(
     playlist: Boolean,
     action: () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().padding(bottom = if (noMusic) 0.dp else 82.dp)) {
+    Box(Modifier.fillMaxSize()) {
         EmptyState(
             tab.icon,
             when {
@@ -49,13 +52,6 @@ internal fun EmptyLibrary(
     }
 }
 
-private enum class Order(val label: String) {
-    Name("歌曲名"),
-    Artist("歌手"),
-    Album("专辑"),
-    Duration("时长"),
-}
-
 @Composable
 internal fun TrackList(
     vm: MusicModel,
@@ -68,88 +64,85 @@ internal fun TrackList(
     pick: (Playlist) -> Unit,
 ) {
     var order by rememberSaveable { mutableStateOf(Order.Name) }
-    var menu by remember { mutableStateOf(false) }
     val fixed = list != null || tab == Section.Recent
-    val rows =
-        remember(source, order, fixed) {
-            when {
-                fixed || order == Order.Name -> source
-                order == Order.Duration -> source.sortedByDescending { it.duration }
-                order == Order.Album -> source.sortedBy { it.album.lowercase() }
-                else -> source.sortedBy { it.artist.lowercase() }
-            }
-        }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 110.dp),
-    ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton({ vm.transport.start(rows, rows.first()) }) {
-                    Mark(Symbol.Play, size = 17, filled = true)
-                    Spacer(Modifier.width(5.dp))
-                    Text("播放全部 (${rows.size})")
-                }
-                Spacer(Modifier.weight(1f))
-                if (list != null) Action(Symbol.Add, "添加到此歌单") { pick(list) }
-                else Action(Symbol.PlusList, "全部加入歌单") { add(rows.map { it.id }) }
-                if (!fixed)
-                    Box {
-                        Action(Symbol.Sort, "排序") { menu = true }
-                        DropdownMenu(menu, { menu = false }) {
-                            Order.entries.forEach { item ->
-                                DropdownMenuItem(
-                                    { Text(item.label) },
-                                    {
-                                        order = item
-                                        menu = false
-                                    },
-                                    trailingIcon = {
-                                        if (order == item)
-                                            Mark(
-                                                Symbol.Check,
-                                                MaterialTheme.colorScheme.primary,
-                                                18,
-                                            )
-                                    },
-                                )
-                            }
-                        }
-                    }
-            }
-        }
-        itemsIndexed(rows, key = { _, track -> track.id }) { index, song ->
-            val position =
-                when {
-                    list == null -> -1
-                    list.ids.size == rows.size -> index
-                    else -> list.ids.indexOf(song.id)
-                }
-            SongRow(
-                song,
-                vm.transport.current == song.id,
-                play = { vm.transport.start(rows, song) },
-                next = { vm.transport.queueNext(song) },
-                favorite = { vm.favorite(song) },
-                remove = { remove(song) },
-                related = related,
-                add = { add(listOf(song.id)) },
-                detach =
-                    if (list != null) {
-                        { vm.lists.detach(list.id, song) }
-                    } else null,
-                up =
-                    if (list != null && position > 0) {
-                        { vm.lists.reorder(list.id, song, -1) }
-                    } else null,
-                down =
-                    if (list != null && position >= 0 && position < list.ids.lastIndex) {
-                        { vm.lists.reorder(list.id, song, 1) }
-                    } else null,
+    val sorted = orderedTracks(source, order, fixed, vm.titles)
+    if (sorted == null) {
+        LoadingTracks()
+        return
+    }
+    val rows = sorted.rows
+    val scroll = rememberLazyListState()
+    val end = if (sorted.jumps.size > 1) 46.dp else 10.dp
+    val batch = remember(rows) { TrackSelection(rows) }
+    BackHandler(enabled = batch.enabled && !LocalQueueOpen.current) { batch.dismiss() }
+    Column(Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible = batch.enabled) {
+            TrackSelectionBar(
+                batch,
+                play = { tracks -> vm.transport.start(tracks, tracks.first()) },
+                append = vm.transport::append,
+                add = { tracks -> add(tracks.map(Song::id)) },
             )
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                Modifier.fillMaxSize().edgeScrollbar(scroll),
+                state = scroll,
+                contentPadding = PaddingValues(start = 8.dp, end = end, bottom = 14.dp),
+            ) {
+                item {
+                    if (!batch.enabled)
+                        TrackToolbar(
+                            rows.size,
+                            if (fixed) null else order,
+                            list != null,
+                            play = { vm.transport.start(rows, rows.first()) },
+                            select = { batch.enter() },
+                            add = { if (list != null) pick(list) else add(rows.map(Song::id)) },
+                            sort = {
+                                scroll.requestScrollToItem(0)
+                                order = it
+                            },
+                        )
+                }
+                itemsIndexed(rows, key = { _, track -> track.id }) { index, song ->
+                    val position =
+                        when {
+                            list == null -> -1
+                            list.ids.size == rows.size -> index
+                            else -> list.ids.indexOf(song.id)
+                        }
+                    if (batch.enabled) {
+                        SelectableSong(song, batch)
+                    } else
+                        SongRow(
+                            song,
+                            vm.transport.current == song.id,
+                            play = { vm.transport.start(rows, song) },
+                            enqueue = { vm.transport.enqueue(song, it) },
+                            mark = { batch.enter(song.id) },
+                            favorite = { vm.favorite(song) },
+                            remove = { remove(song) },
+                            related = related,
+                            add = { add(listOf(song.id)) },
+                            detach =
+                                if (list != null) {
+                                    { vm.lists.detach(list.id, song) }
+                                } else null,
+                            up =
+                                if (list != null && position > 0) {
+                                    { vm.lists.reorder(list.id, song, -1) }
+                                } else null,
+                            down =
+                                if (
+                                    list != null && position >= 0 && position < list.ids.lastIndex
+                                ) {
+                                    { vm.lists.reorder(list.id, song, 1) }
+                                } else null,
+                        )
+                }
+            }
+            SongRail(sorted, scroll, Modifier.align(Alignment.CenterEnd))
         }
     }
 }

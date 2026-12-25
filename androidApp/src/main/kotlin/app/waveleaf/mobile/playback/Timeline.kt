@@ -80,7 +80,7 @@ fun LyricList(
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().edgeScrollbar(state),
             state = state,
             contentPadding = PaddingValues(vertical = maxHeight * 0.36f),
         ) {

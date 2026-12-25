@@ -53,9 +53,9 @@ export struct Collections {
             Text(group.count + ' 首').fontFamily(this.uiFont).fontSize(12).fontColor($r('app.color.sub'))
           }.width('100%').padding(14).backgroundColor($r('app.color.surface')).borderRadius(14)
             .onClick(() => this.open(group.name))
-        }
+        }.padding({ left: 7, right: 7 })
       }, (group: Group) => this.artist.toString() + group.track.key + ':' + group.count +
         group.alternatives.map((track: Track) => track.key).join(':'))
-    }.lanes({ minLength: 144, maxLength: 232 }, 10).width('100%').height('100%')
+    }.lanes({ minLength: 148, maxLength: 236 }).width('100%').height('100%').scrollBar(BarState.Auto).scrollBarWidth(3)
   }
 }

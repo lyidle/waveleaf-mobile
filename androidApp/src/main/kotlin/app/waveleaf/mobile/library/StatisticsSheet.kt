@@ -39,17 +39,19 @@ internal fun StatisticsSheet(vm: MusicModel, dismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 "收听统计",
-                Modifier.padding(start = 5.dp),
+                Modifier.padding(start = 21.dp),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
-            Segments(Period.entries.map { it.label }, active.ordinal) {
-                active = Period.entries[it]
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                Segments(Period.entries.map { it.label }, active.ordinal) {
+                    active = Period.entries[it]
+                }
             }
             val stats = summary
             if (stats == null) {
@@ -57,9 +59,11 @@ internal fun StatisticsSheet(vm: MusicModel, dismiss: () -> Unit) {
                 else LinearProgressIndicator(Modifier.fillMaxWidth())
             } else {
                 val ranked = remember(stats, vm.byId) { stats.top.mapNotNull { vm.byId[it.id] } }
+                val scroll = rememberLazyListState()
                 LazyColumn(
-                    Modifier.fillMaxWidth().weight(1f, fill = false),
-                    contentPadding = PaddingValues(bottom = 28.dp),
+                    Modifier.fillMaxWidth().weight(1f, fill = false).edgeScrollbar(scroll),
+                    state = scroll,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
                 ) {
                     item {
                         AnimatedContent(stats, label = "收听统计") { totals ->

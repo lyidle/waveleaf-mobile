@@ -2,28 +2,6 @@ import { Action } from '../common/Controls'
 import { Artwork } from './Artwork'
 import { session } from './Session'
 import { Track } from './Tracks'
-import { TrackList } from './TrackList'
-
-@Component
-export struct QueuePanel {
-  @StorageProp('uiFont') uiFont: string = ''
-  @State rows: Track[] = []
-  close: () => void = () => {}
-
-  aboutToAppear(): void {
-    this.rows = session.order()
-  }
-
-  build() {
-    Column({ space: 12 }) {
-      Text('播放队列 · ' + this.rows.length + ' 首').fontFamily(this.uiFont)
-        .fontColor($r('app.color.ink')).fontSize(18).fontWeight(FontWeight.Medium)
-      Column() {
-        TrackList({ rows: this.rows, queue: true, selected: this.close })
-      }.layoutWeight(1)
-    }.width('100%').height('100%').padding(18).backgroundColor($r('app.color.paper'))
-  }
-}
 
 @Component
 struct MiniProgress {
@@ -42,12 +20,7 @@ export struct MiniPlayer {
   @StorageProp('uiFont') uiFont: string = ''
   @StorageProp('playing') playing: boolean = false
   @Prop track: Track = new Track()
-  @State queue: boolean = false
-
-  @Builder
-  panel() {
-    QueuePanel({ close: () => this.queue = false })
-  }
+  openQueue: () => void = () => {}
 
   build() {
     Column({ space: 7 }) {
@@ -64,12 +37,11 @@ export struct MiniPlayer {
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         }.layoutWeight(1).onClick(() => this.getUIContext().getRouter().pushUrl({ url: 'pages/Player' }))
         Action({ text: this.playing ? '暂停' : '播放', primary: true, tap: () => session.toggle() })
-        Action({ text: '队列', tap: () => this.queue = true })
+        Action({ text: '队列', tap: this.openQueue })
       }.width('100%')
       MiniProgress()
     }.width('100%').padding({ top: 9, left: 10, right: 6, bottom: 3 })
       .backgroundColor($r('app.color.surface')).borderRadius(21)
       .shadow({ radius: 14, color: '#1C161D44', offsetY: 3 })
-      .bindSheet($$this.queue, this.panel(), { height: SheetSize.MEDIUM, showClose: true })
   }
 }

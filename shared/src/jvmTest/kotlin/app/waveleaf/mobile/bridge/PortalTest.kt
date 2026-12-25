@@ -63,6 +63,15 @@ class PortalTest {
     }
 
     @Test
+    fun batchAppendKeepsTheCurrentTrackAndSkipsRepeatedIds() {
+        assertEquals("1", run("queue", "甲\n乙\n丙\n丁", "乙"))
+        assertEquals("乙\n丁\n甲\n丙", run("append", "甲\n丙\n乙\n甲"))
+        assertEquals("丁", run("next", n = 1))
+        assertEquals("甲", run("next", n = 1))
+        assertEquals("丙", run("next", n = 1))
+    }
+
+    @Test
     fun bridgeRoundTrip() {
         assertEquals("900\t声%09音%0A译文", run("lyrics", "[offset:100]\n[00:01]声\t音\n[00:01]译文"))
         assertEquals("-1", run("index", n = 899))

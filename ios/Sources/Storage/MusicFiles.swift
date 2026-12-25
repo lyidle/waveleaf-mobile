@@ -13,12 +13,14 @@ actor MusicFiles {
     private let listening: URL
     private let queue: URL
     private let lyricsRoot: URL
+    let identity: URL
 
     init(root: URL = LocalFiles.support) {
         library = root.appendingPathComponent("library.plist")
         listening = root.appendingPathComponent("listening.json")
         queue = root.appendingPathComponent("queue.plist")
         lyricsRoot = root.appendingPathComponent("lyrics")
+        identity = root.appendingPathComponent("library-identity.json")
     }
 
     private func lyricFile(_ id: String) throws -> URL {
@@ -44,7 +46,8 @@ actor MusicFiles {
     }
 
     func write(_ tracks: [Track]) throws {
-        try LocalFiles.write(PropertyListEncoder().encode(tracks), to: library)
+        let bytes = try PropertyListEncoder().encode(tracks)
+        try recordChange { try LocalFiles.write(bytes, to: library) }
     }
 
     func listeningData() throws -> ListeningData {
@@ -52,10 +55,20 @@ actor MusicFiles {
         return try JSONDecoder().decode(ListeningData.self, from: Data(contentsOf: listening))
     }
 
+    func exportPlaylists() throws -> [Playlist] {
+        struct Index: Decodable { let playlists: [Playlist] }
+        do {
+            let data = try Data(contentsOf: listening, options: .mappedIfSafe)
+            return try JSONDecoder().decode(Index.self, from: data).playlists
+        } catch CocoaError.fileReadNoSuchFile { return [] }
+    }
+
     func update(_ edit: ListeningEdit) throws -> ListeningData {
         var data = try listeningData()
         try data.apply(edit)
-        try LocalFiles.write(JSONEncoder().encode(data), to: listening)
+        let bytes = try JSONEncoder().encode(data)
+        if case .played = edit { try LocalFiles.write(bytes, to: listening) }
+        else { try recordChange { try LocalFiles.write(bytes, to: listening) } }
         return data
     }
 
@@ -67,12 +80,28 @@ actor MusicFiles {
         (try? LocalFiles.text(at: lyricFile(id), maxBytes: 512 * 1024)) ?? ""
     }
 
+    // An absent LRC is optional. Unreadable files and links must not become a successful export.
+    func exportLyrics(_ id: String) throws -> String? {
+        let source = try lyricFile(id)
+        let attributes: [FileAttributeKey: Any]
+        do { attributes = try FileManager.default.attributesOfItem(atPath: source.path) }
+        catch CocoaError.fileReadNoSuchFile { return nil }
+        let directory = try FileManager.default.attributesOfItem(atPath: lyricsRoot.path)
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              directory[.type] as? FileAttributeType == .typeDirectory else { throw CocoaError(.fileReadCorruptFile) }
+        return try LocalFiles.text(at: source, maxBytes: 512 * 1024)
+    }
+
     func attach(_ file: URL, to id: String) throws -> String {
         let raw = try LocalFiles.text(at: file, maxBytes: 512 * 1024)
         guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !raw.utf8.contains(0) else { throw CocoaError(.fileReadCorruptFile) }
-        try LocalFiles.write(Data(raw.utf8), to: lyricFile(id))
+        let target = try lyricFile(id)
+        try recordChange { try LocalFiles.write(Data(raw.utf8), to: target) }
         return raw
     }
 
-    func detach(_ id: String) { try? FileManager.default.removeItem(at: lyricFile(id)) }
+    func detach(_ id: String) {
+        guard let target = try? lyricFile(id), FileManager.default.fileExists(atPath: target.path) else { return }
+        try? recordChange { try FileManager.default.removeItem(at: target) }
+    }
 }

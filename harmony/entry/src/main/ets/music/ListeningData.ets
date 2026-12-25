@@ -1,5 +1,6 @@
 import { util } from '@kit.ArkTS'
 import { atomicWrite, read } from '../common/Files'
+import { commitLibrary } from '../common/LibraryVersion'
 import { fileIo as fs } from '@kit.CoreFileKit'
 import { changeCounts, PlayCounts } from './PlayCounts'
 
@@ -60,9 +61,23 @@ function removeMember(data: ListeningData, item: Playlist, track: string): void 
   }
 }
 
+const LISTENING_LIMIT: number = 16 * 1024 * 1024
+
+function loadListening(path: string): ListeningData {
+  const data = fs.accessSync(path) ? JSON.parse(read(path, LISTENING_LIMIT)) as ListeningData : new ListeningData()
+  if (!Array.isArray(data.playlists) || !Array.isArray(data.recent) || !Array.isArray(data.deletions) ||
+    !data.playlists.every((item: Playlist) => typeof item.name === 'string' && Array.isArray(item.trackIds))) {
+    throw new Error('歌单文件不可用')
+  }
+  return data
+}
+
+export function loadPlaylists(root: string): Playlist[] {
+  return loadListening(root + '/listening.json').playlists
+}
+
 class ListeningStore {
   private path: string = ''
-  private limit: number = 16 * 1024 * 1024
   private version: number = 0
   data: ListeningData = new ListeningData()
 
@@ -70,11 +85,7 @@ class ListeningStore {
     this.path = ''
     this.data = new ListeningData()
     const path = root + '/listening.json'
-    const data = fs.accessSync(path) ? JSON.parse(read(path, this.limit)) as ListeningData : new ListeningData()
-    if (!Array.isArray(data.playlists) || !Array.isArray(data.recent) || !Array.isArray(data.deletions) ||
-      !data.playlists.every((item: Playlist) => typeof item.name === 'string' && Array.isArray(item.trackIds))) {
-      throw new Error('歌单文件不可用')
-    }
+    const data = loadListening(path)
     if (data.counts === undefined) {
       data.counts = new PlayCounts()
     }
@@ -97,10 +108,14 @@ class ListeningStore {
       draft.recent = JSON.parse(JSON.stringify(this.data.recent)) as RecentPlay[]
       edit(draft)
       const body = JSON.stringify(draft)
-      if (new util.TextEncoder().encodeInto(body).byteLength > this.limit) {
+      if (new util.TextEncoder().encodeInto(body).byteLength > LISTENING_LIMIT) {
         throw new Error('记录过大')
       }
-      atomicWrite(this.path, body)
+      if (playback) {
+        atomicWrite(this.path, body)
+      } else {
+        commitLibrary(this.path, body)
+      }
       this.data = draft
       AppStorage.setOrCreate('listeningVersion', ++this.version)
       return true

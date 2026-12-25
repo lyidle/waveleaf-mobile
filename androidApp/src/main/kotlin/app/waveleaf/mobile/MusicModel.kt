@@ -9,6 +9,7 @@ import androidx.lifecycle.*
 import app.waveleaf.mobile.core.*
 import app.waveleaf.mobile.data.*
 import app.waveleaf.mobile.library.PlaylistManager
+import app.waveleaf.mobile.library.initialFor
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
 
@@ -26,8 +27,11 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
     private val resolver = app.contentResolver
     private val preferences = app.getSharedPreferences("lyrics", Context.MODE_PRIVATE)
     val transport = Transport(app) { message = it }
-    var songs by mutableStateOf<List<Song>>(emptyList())
+    internal var titles by mutableStateOf(TitleIndex(emptyList()))
         private set
+
+    val songs
+        get() = titles.rows
 
     var byId by mutableStateOf<Map<String, Song>>(emptyMap())
         private set
@@ -117,9 +121,14 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
             try {
                 val loaded =
                     withContext(Dispatchers.IO) {
-                        db.all().let { Triple(it, it.associateBy(Song::id), db.folders()) }
+                        val rows = db.all()
+                        Triple(
+                            TitleIndex.group(rows, ::initialFor),
+                            rows.associateBy(Song::id),
+                            db.folders(),
+                        )
                     }
-                songs = loaded.first
+                titles = loaded.first
                 byId = loaded.second
                 folders = loaded.third
                 if (restore) transport.restore(byId)

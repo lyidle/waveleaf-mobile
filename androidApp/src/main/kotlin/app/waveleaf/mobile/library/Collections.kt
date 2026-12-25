@@ -45,9 +45,11 @@ internal fun Playlists(
         remember(lists, query) {
             lists.filter { it.name.contains(query.trim(), ignoreCase = true) }
         }
+    val scroll = rememberLazyListState()
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 110.dp),
+        Modifier.fillMaxSize().edgeScrollbar(scroll),
+        state = scroll,
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 14.dp),
     ) {
         item {
             TextButton(create) {
@@ -113,10 +115,12 @@ internal fun CollectionGrid(rows: List<Song>, artists: Boolean, open: (String) -
                 .entries
                 .sortedBy { it.key.lowercase() }
         }
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     LazyVerticalGrid(
         GridCells.Adaptive(if (artists) 106.dp else 136.dp),
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 114.dp),
+        Modifier.fillMaxSize().edgeScrollbar(grid),
+        state = grid,
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

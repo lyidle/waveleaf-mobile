@@ -71,7 +71,7 @@ export struct StatisticsPanel {
               this.refresh()
             })
           } })
-        }
+        }.padding({ left: 18, right: 18 })
         ListItem() {
           Column({ space: 14 }) {
             Row() {
@@ -83,19 +83,19 @@ export struct StatisticsPanel {
               this.metric('专辑', this.stats.albums)
             }.width('100%')
           }.padding(14).backgroundColor($r('app.color.surface')).borderRadius(16)
-        }
+        }.padding({ left: 18, right: 18 })
         ListItem() {
           Text('按本地日期统计，暂停后继续播放不重复计数。').fontFamily(this.uiFont)
             .fontSize(13).fontColor($r('app.color.sub'))
-        }
+        }.padding({ left: 18, right: 18 })
         ListItem() {
           Text(this.stats.songs ? '常听歌曲' : '这段时间还没有收听记录').fontFamily(this.uiFont)
             .fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink')).padding({ top: 8 })
-        }
+        }.padding({ left: 18, right: 18 })
         ForEach(this.stats.top, (item: RankedSong) => {
-          ListItem() { this.song(item) }
+          ListItem() { this.song(item) }.padding({ left: 18, right: 18 })
         }, (item: RankedSong) => item.track.key + ':' + item.plays)
-      }.layoutWeight(1).width('100%')
-    }.width('100%').height('100%').padding(18).backgroundColor($r('app.color.paper'))
+      }.layoutWeight(1).width('100%').scrollBar(BarState.Auto).scrollBarWidth(3)
+    }.width('100%').height('100%').padding({ top: 18, bottom: 18 }).backgroundColor($r('app.color.paper'))
   }
 }

@@ -29,7 +29,7 @@ struct PlaylistRow {
         Text(this.item.trackIds.length + ' 首').fontFamily(this.uiFont).fontSize(13).fontColor($r('app.color.sub'))
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       Text('›').fontSize(20).fontColor($r('app.color.sub'))
-    }.width('100%').height(68).padding({ left: 4, right: 12 })
+    }.width('100%').height(68).padding({ left: 14, right: 16 })
   }
 }
 
@@ -57,7 +57,7 @@ export struct Playlists {
             PlaylistRow({ item: list })
           }.onClick(() => this.select(list))
         }, (list: Playlist) => list.id + ':' + list.modifiedAt)
-      }.height('100%').width('100%')
+      }.height('100%').width('100%').scrollBar(BarState.Auto).scrollBarWidth(3)
     }
   }
 }
@@ -91,6 +91,7 @@ export struct PlaylistEditor {
         }.layoutWeight(1)
       } else {
         TextInput({ text: this.name, placeholder: '歌单名称' }).fontFamily(this.uiFont).maxLength(64)
+          .padding({ left: 16, right: 16 }).margin({ left: 20, right: 20 })
           .onChange((value: string) => this.name = value)
         Row({ space: 12 }) {
           Action({ text: '取消', tap: this.close })
@@ -101,6 +102,6 @@ export struct PlaylistEditor {
           } })
         }
       }
-    }.width('100%').height('100%').padding(20).backgroundColor($r('app.color.paper'))
+    }.width('100%').height('100%').padding({ top: 20, bottom: 20 }).backgroundColor($r('app.color.paper'))
   }
 }

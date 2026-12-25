@@ -20,9 +20,10 @@ internal class Product {
             "index" -> lyrics.index(n).toString()
             "mode" -> queue.setMode(a).flag()
             "queue" -> queue.replace(a.split('\n'), b).flag()
+            "select" -> queue.select(a).flag()
             "next" -> queue.advance(n != 0L, a == "ended").orEmpty()
-            "later" -> {
-                queue.insertNext(a)
+            "later", "append" -> {
+                if (op == "later") queue.insertNext(a) else queue.appendAll(a.split('\n'))
                 queue.ids().joinToString("\n")
             }
             "drop" -> {

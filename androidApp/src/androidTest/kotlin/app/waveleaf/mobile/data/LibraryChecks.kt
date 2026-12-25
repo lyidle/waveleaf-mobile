@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
 import app.waveleaf.mobile.core.*
+import app.waveleaf.mobile.library.initialFor
 import java.io.*
 import java.util.UUID
 import java.util.zip.ZipInputStream
@@ -31,6 +32,11 @@ class LibraryChecks : Instrumentation() {
         val results = Bundle()
         val outcome = runCatching {
             check(targetContext.packageName.endsWith(".dev"))
+            val names = listOf("星光", "晚风", "微光", "爱", "潮声", "云", "山", "白昼")
+            val sample = List(32) { Song(it.toString(), names[it % 8], "", "", 0L, false) }
+            val jumps = TitleIndex.group(sample, ::initialFor).jumps
+            check(jumps.map { it.label } == listOf("A", "B", "C", "S", "W", "X", "Y")) { jumps }
+            check(jumps.map { it.position } == listOf(0, 4, 8, 12, 16, 24, 28)) { jumps }
             withDatabase(name) { db -> verify(db) }
             withDatabase(name) { db ->
                 check(db.readableDatabase.value("PRAGMA integrity_check") == "ok")

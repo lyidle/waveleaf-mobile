@@ -2,7 +2,8 @@ import { fileIo as fs, picker } from '@kit.CoreFileKit'
 import { media } from '@kit.MediaKit'
 import { common } from '@kit.AbilityKit'
 import { util } from '@kit.ArkTS'
-import { atomicWrite, readOptional } from '../common/Files'
+import { readOptional } from '../common/Files'
+import { commitLibrary } from '../common/LibraryVersion'
 
 export class Track {
   key: string = ''
@@ -37,7 +38,7 @@ export function store(root: string, values: Track[]): void {
   if (new util.TextEncoder().encodeInto(raw).byteLength > 16 * 1024 * 1024) {
     throw new Error('音乐库元数据过大')
   }
-  atomicWrite(root + '/tracks.json', raw)
+  commitLibrary(root + '/tracks.json', raw)
 }
 
 export function toggleFavorite(root: string, key: string): Track[] {
@@ -138,7 +139,9 @@ export async function importTracks(ctx: common.UIAbilityContext, offline: boolea
     }
   }
   try {
-    store(ctx.filesDir, rows)
+    if (changed.length > 0) {
+      store(ctx.filesDir, rows)
+    }
   } catch (e) {
     for (const item of changed) {
       if (item.copy) {

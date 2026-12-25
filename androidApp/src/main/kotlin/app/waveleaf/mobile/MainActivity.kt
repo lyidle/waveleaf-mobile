@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import app.waveleaf.mobile.data.Covers
 import app.waveleaf.mobile.library.Library
 import app.waveleaf.mobile.playback.PlayerPage
+import app.waveleaf.mobile.playback.QueueDrawer
 import app.waveleaf.mobile.plugins.PluginPage
 import app.waveleaf.mobile.ui.*
 
@@ -43,29 +44,31 @@ private fun WaveLeaf(vm: MusicModel) {
     }
     NativeTheme(mode.intValue) {
         Box(Modifier.fillMaxSize()) {
-            Pages(vm.page, Page.Library) { page ->
-                when (page) {
-                    Page.Library -> Library(vm)
-                    Page.Player -> PlayerPage(vm)
-                    Page.Settings ->
-                        Preferences(
-                            mode,
-                            { vm.page = Page.Library },
-                            { vm.page = Page.Plugins },
-                            { vm.page = Page.License },
-                        ) {
-                            Panel {
-                                FontChoice(FontTarget.Lyrics)
-                                HorizontalDivider()
-                                Text("歌词配色")
-                                Secondary(if (vm.lyricColor.isBlank()) "默认配色" else "已应用插件配色")
-                                if (vm.lyricColor.isNotBlank())
-                                    TextButton({ vm.palette("") }) { Text("恢复默认") }
+            QueueDrawer(vm) { openQueue ->
+                Pages(vm.page, Page.Library) { page ->
+                    when (page) {
+                        Page.Library -> Library(vm, openQueue)
+                        Page.Player -> PlayerPage(vm, openQueue)
+                        Page.Settings ->
+                            Preferences(
+                                mode,
+                                { vm.page = Page.Library },
+                                { vm.page = Page.Plugins },
+                                { vm.page = Page.License },
+                            ) {
+                                Panel {
+                                    FontChoice(FontTarget.Lyrics)
+                                    HorizontalDivider()
+                                    Text("歌词配色")
+                                    Secondary(if (vm.lyricColor.isBlank()) "默认配色" else "已应用插件配色")
+                                    if (vm.lyricColor.isNotBlank())
+                                        TextButton({ vm.palette("") }) { Text("恢复默认") }
+                                }
                             }
-                        }
-                    Page.License -> LicensePage { vm.page = Page.Settings }
-                    Page.Plugins ->
-                        PluginPage({ vm.page = Page.Settings }, { vm.palette(it.content) })
+                        Page.License -> LicensePage { vm.page = Page.Settings }
+                        Page.Plugins ->
+                            PluginPage({ vm.page = Page.Settings }, { vm.palette(it.content) })
+                    }
                 }
             }
             val inset =

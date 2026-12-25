@@ -36,7 +36,8 @@ struct TrackRow: View {
 
     @ViewBuilder private var actions: some View {
         Button(track.favorite ? "取消收藏" : "收藏") { player.edit(track) }
-        Button("下一首播放") { player.later(track) }
+        Button("下一首播放") { player.enqueue(track, next: true) }
+        Button("加入队尾") { player.enqueue(track, next: false) }
         Button("加入歌单") { adding = true }
         if showGroups {
             Button("查看专辑") { detail = CollectionDetail(name: track.album, artist: false) }
@@ -54,17 +55,14 @@ struct GroupSheet: View {
     @EnvironmentObject private var player: Player
     @Environment(\.dismiss) private var dismiss
     let group: CollectionDetail
+    @StateObject private var songs = SongListModel()
 
     var body: some View {
-        let tracks = player.tracks.filter { (group.artist ? $0.artist : $0.album) == group.name }
         NavigationStack {
-            List {
-                if !tracks.isEmpty { PlayAll(tracks: tracks, allowAdd: true) }
-                ForEach(tracks) { track in
-                    TrackRow(track: track, list: tracks, detail: .constant(nil), showGroups: false)
+            SongList(songs: songs, detail: .constant(nil), inGroup: true)
+                .onReceive(player.$tracks) { tracks in
+                    songs.update(tracks.filter { (group.artist ? $0.artist : $0.album) == group.name })
                 }
-            }
-                .listStyle(.plain)
                 .appNavigationTitle(group.name).navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("完成") { dismiss() } }
                 .report($player.error)
@@ -75,7 +73,7 @@ struct GroupSheet: View {
 struct PlayAll: View {
     @EnvironmentObject private var player: Player
     let tracks: [Track]
-    var allowAdd = false
+    var beginSelection: (() -> Void)?
     @State private var adding = false
 
     var body: some View {
@@ -85,7 +83,12 @@ struct PlayAll: View {
             } label: { Label("播放全部", systemImage: "play.fill") }
             Text("\(tracks.count) 首").appFont(.subheadline).foregroundStyle(.secondary)
             Spacer()
-            if allowAdd {
+            if let beginSelection {
+                Button(action: beginSelection) {
+                    Label("批量操作", systemImage: "checklist").labelStyle(.iconOnly).frame(width: 44, height: 44)
+                }
+            }
+            Group {
                 Button { adding = true } label: {
                     Label("整组加入歌单", systemImage: "text.badge.plus").labelStyle(.iconOnly)
                 }

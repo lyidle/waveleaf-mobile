@@ -17,17 +17,16 @@ import app.waveleaf.mobile.library.*
 import app.waveleaf.mobile.ui.*
 
 @Composable
-fun PlayerPage(vm: MusicModel) {
+fun PlayerPage(vm: MusicModel, openQueue: () -> Unit) {
     val t = vm.transport
     val song = vm.now
     val back = { vm.page = Page.Library }
-    BackHandler(onBack = back)
+    BackHandler(enabled = !LocalQueueOpen.current, onBack = back)
     if (song == null) {
         LaunchedEffect(Unit) { back() }
         return
     }
     var lyrics by rememberSaveable { mutableStateOf(false) }
-    var queue by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf<String?>(null) }
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), vm::importLyrics)
@@ -76,30 +75,31 @@ fun PlayerPage(vm: MusicModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     media(Modifier.weight(1f).fillMaxHeight())
+                    val scroll = rememberScrollState()
                     Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        Modifier.weight(1f).edgeScrollbar(scroll).verticalScroll(scroll),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        TransportControls(vm, song, elapsed) { queue = true }
+                        TransportControls(vm, song, elapsed, openQueue)
                     }
                 }
             } else {
                 val compact = maxHeight < 460.dp
+                val scroll = rememberScrollState()
                 Column(
                     Modifier.fillMaxSize()
                         .then(
-                            if (compact) Modifier.verticalScroll(rememberScrollState())
+                            if (compact) Modifier.edgeScrollbar(scroll).verticalScroll(scroll)
                             else Modifier
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     media(if (compact) Modifier.height(220.dp) else Modifier.weight(1f))
-                    TransportControls(vm, song, elapsed) { queue = true }
+                    TransportControls(vm, song, elapsed, openQueue)
                 }
             }
         }
     }
-    if (queue) QueueSheet(vm) { queue = false }
     adding?.let { AddToPlaylist(vm, listOf(it)) { adding = null } }
 }
 

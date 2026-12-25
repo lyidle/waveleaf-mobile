@@ -64,9 +64,15 @@ internal class PausedQueue(context: Context) {
         )
     }
 
-    fun insertNext(song: Song) {
+    fun enqueue(song: Song, next: Boolean) {
         tracks[song.id] = song
-        queue.insertNext(song.id)
+        if (next) queue.insertNext(song.id) else queue.append(song.id)
+        store()
+    }
+
+    fun append(songs: List<Song>) {
+        songs.associateByTo(tracks, Song::id)
+        queue.appendAll(songs.map { it.id })
         store()
     }
 
@@ -89,4 +95,23 @@ internal class PausedQueue(context: Context) {
             putString("queue", ids.joinToString("\n"))
         }
     }
+}
+
+// Only replace the ranges on either side of the playing item. Restarting
+// the current source would lose its buffers and interrupt playback.
+internal fun Player.appendTracks(tracks: List<Song>) {
+    val picked = tracks.mapTo(hashSetOf(), Song::id)
+    val cursor = currentMediaItemIndex
+    val extras = tracks.map(Song::item)
+    if (mediaItemCount == 0) {
+        addMediaItems(extras)
+        return
+    }
+    fun retained(start: Int, end: Int) =
+        (start until end).map(::getMediaItemAt).filterNot { it.mediaId in picked }
+    val before = retained(0, cursor)
+    val after = retained(cursor + 1, mediaItemCount)
+    if (after.size == mediaItemCount - cursor - 1) addMediaItems(extras)
+    else replaceMediaItems(cursor + 1, mediaItemCount, after + extras)
+    if (before.size < cursor) replaceMediaItems(0, cursor, before)
 }

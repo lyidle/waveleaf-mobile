@@ -39,7 +39,12 @@ internal fun AddToPlaylist(vm: MusicModel, ids: List<String>, dismiss: () -> Uni
         dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        LazyColumn(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 28.dp)) {
+        val scroll = rememberLazyListState()
+        LazyColumn(
+            Modifier.fillMaxWidth().edgeScrollbar(scroll),
+            state = scroll,
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 28.dp),
+        ) {
             item {
                 Text(
                     "加入歌单",
@@ -86,8 +91,11 @@ internal fun SongPicker(vm: MusicModel, list: Playlist, dismiss: () -> Unit) {
         dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     "添加歌曲",
                     Modifier.weight(1f),
@@ -107,13 +115,17 @@ internal fun SongPicker(vm: MusicModel, list: Playlist, dismiss: () -> Unit) {
             if (available.isEmpty())
                 Secondary(
                     if (vm.songs.isEmpty()) "请先向音乐库添加音乐" else "曲库中的歌曲都已加入",
-                    Modifier.padding(vertical = 22.dp),
+                    Modifier.padding(vertical = 22.dp, horizontal = 16.dp),
                 )
             else {
-                FilterField(term, "搜索歌曲、专辑或歌手") { term = it.take(160) }
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    FilterField(term, "搜索歌曲、专辑或歌手") { term = it.take(160) }
+                }
+                val scroll = rememberLazyListState()
                 LazyColumn(
-                    Modifier.fillMaxWidth().weight(1f, fill = false),
-                    contentPadding = PaddingValues(vertical = 12.dp),
+                    Modifier.fillMaxWidth().weight(1f, fill = false).edgeScrollbar(scroll),
+                    state = scroll,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     items(rows, key = Song::id) { song ->
                         val selected = song.id in chosen

@@ -4,9 +4,10 @@ import { FontSettings } from '../common/FontSettings'
 import { Rows } from '../common/Rows'
 import { Action, Header, Segmented, EmptyState } from '../common/Controls'
 import { atomicWrite, choose, read, readOptional } from '../common/Files'
+import { commitLibrary } from '../common/LibraryVersion'
 import { Artwork } from '../music/Artwork'
 import { Line, lines, lyricColor } from '../music/Lines'
-import { QueuePanel } from '../music/MiniPlayer'
+import { QueueDrawer } from '../music/QueueDrawer'
 import { PlaylistEditor } from '../music/Playlists'
 import { localPath, Track, toggleFavorite } from '../music/Tracks'
 import { session } from '../music/Session'
@@ -54,6 +55,14 @@ struct Player {
     this.changed()
   }
 
+  onBackPress(): boolean {
+    if (!this.showQueue) {
+      return false
+    }
+    this.showQueue = false
+    return true
+  }
+
   onPageHide(): void {
     session.observing = false
     session.savePosition()
@@ -62,6 +71,7 @@ struct Player {
   private changed(): void {
     const track = session.current()
     if (!track) {
+      this.showQueue = false
       this.getUIContext().getRouter().back()
       return
     }
@@ -115,7 +125,7 @@ struct Player {
       if (lines(text).length === 0) {
         throw new Error('文件没有歌词')
       }
-      atomicWrite(localPath(this.context.filesDir, key, false), text)
+      commitLibrary(localPath(this.context.filesDir, key, false), text)
     } catch (e) {
       this.getUIContext().getPromptAction().showToast({ message: '请导入 512 KiB 内的 UTF-8 歌词' })
     } finally {
@@ -137,11 +147,6 @@ struct Player {
     Column() {
       FontSettings({ lyricsOnly: true })
     }.width('100%').padding(18)
-  }
-
-  @Builder
-  queuePanel() {
-    QueuePanel({ close: () => this.showQueue = false })
   }
 
   @Builder
@@ -269,7 +274,8 @@ struct Player {
     return items
   }
 
-  build() {
+  @Builder
+  player() {
     Column({ space: 12 }) {
       Row() {
         Header({ title: '正在播放' }).layoutWeight(1)
@@ -277,24 +283,28 @@ struct Player {
         Button('···').width(46).height(44).fontSize(20).backgroundColor($r('app.color.surface'))
           .fontColor($r('app.color.primary')).accessibilityText('更多操作').bindMenu(this.more())
           .bindSheet($$this.adding, this.addPanel(), { height: SheetSize.MEDIUM, showClose: true })
-      }.width('100%')
+      }.width('100%').padding({ left: 16, right: 16 })
       if (this.wide) {
         Row({ space: 24 }) {
-          Column({ space: 10 }) { this.mediaPanel() }.layoutWeight(1).height('100%')
-          Scroll() { this.playback() }.layoutWeight(1).constraintSize({ maxHeight: '100%' })
+          Column({ space: 10 }) { this.mediaPanel() }.layoutWeight(1).height('100%').padding({ left: 16 })
+          Scroll() {
+            Column() { this.playback() }.width('100%').padding({ right: 16 })
+          }.layoutWeight(1).constraintSize({ maxHeight: '100%' }).scrollBar(BarState.Auto).scrollBarWidth(3)
         }.layoutWeight(1).width('100%')
       } else if (this.compact) {
         Scroll() {
           Column({ space: 12 }) {
             Column({ space: 10 }) { this.mediaPanel() }.height(212).width('100%')
             this.playback()
-          }.width('100%')
-        }.layoutWeight(1)
+          }.width('100%').padding({ left: 16, right: 16 })
+        }.width('100%').layoutWeight(1).scrollBar(BarState.Auto).scrollBarWidth(3)
       } else {
-        this.mediaPanel()
-        this.playback()
+        Column({ space: 12 }) {
+          this.mediaPanel()
+          this.playback()
+        }.width('100%').layoutWeight(1).padding({ left: 16, right: 16 })
       }
-    }.width('100%').height('100%').padding(16).backgroundColor($r('app.color.paper'))
+    }.width('100%').height('100%').padding({ top: 12, bottom: 12 }).backgroundColor($r('app.color.paper'))
       .linearGradient({ direction: GradientDirection.Bottom, colors: [[$r('app.color.tint'), 0], [$r('app.color.paper'), 0.8]] })
       .onAreaChange((_, area) => {
         const width = Number(area.width)
@@ -302,6 +312,13 @@ struct Player {
         this.wide = width >= 740 || (width >= 600 && height < 580)
         this.compact = height < 530
       })
-      .bindSheet($$this.showQueue, this.queuePanel(), { height: SheetSize.MEDIUM, showClose: true })
+  }
+
+  build() {
+    Stack() {
+      QueueDrawer({ open: $showQueue, allowSwipe: !this.adding && !this.showFonts && this.preview < 0 }) {
+        this.player()
+      }
+    }.width('100%').height('100%')
   }
 }

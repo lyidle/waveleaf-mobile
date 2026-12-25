@@ -7,6 +7,7 @@ struct NowPlaying: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
     @State private var showLyrics = false
+    @State private var queueVisible = false
     @State private var adding: Track?
     @State private var settings = false
     @State private var importing = false
@@ -17,27 +18,27 @@ struct NowPlaying: View {
             if let current = player.current {
                 GeometryReader { frame in
                     let panel = ListeningPanel(track: current, showLyrics: $showLyrics, select: select)
-                    if frame.size.width >= 660 || (frame.size.width >= 520 && frame.size.height < 460) {
+                    if frame.size.width >= 680 || (frame.size.width >= 540 && frame.size.height < 460) {
                         HStack(spacing: 24) {
                             panel
                             ViewThatFits(in: .vertical) {
-                                playback(current)
-                                ScrollView { playback(current) }
+                                playback(current).padding(.trailing, 20)
+                                ScrollView { playback(current).padding(.trailing, 20) }
                             }.frame(minWidth: 270, maxWidth: .infinity)
                         }.frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if frame.size.height < 410 {
                         ScrollView {
                             panel.frame(height: 220)
-                            playback(current)
+                            playback(current).padding(.trailing, 20)
                         }
                     } else {
                         VStack(spacing: 16) {
                             panel
-                            playback(current)
+                            playback(current).padding(.trailing, 20)
                         }
                     }
                 }
-                .padding(.horizontal, 20).padding(.bottom, 12)
+                .padding(.leading, 20).padding(.bottom, 12)
                 .background(
                     LinearGradient(colors: [Color.accentInk.opacity(0.15), Color(uiColor: .systemBackground)],
                                    startPoint: .topLeading, endPoint: .bottom).ignoresSafeArea()
@@ -61,6 +62,7 @@ struct NowPlaying: View {
                 }
             }
         }
+        .queueDrawer(visible: $queueVisible, enabled: player.current != nil, edge: 20)
         .onAppear { observe() }
         .onChange(of: scene) { _ in observe() }
         .onChange(of: showLyrics) { _ in observe() }
@@ -123,7 +125,7 @@ struct NowPlaying: View {
             Spacer()
             Button { player.next(true) } label: { Label("下一首", systemImage: "forward.end.fill").frame(width: 44, height: 44) }
             Spacer()
-            QueueButton()
+            QueueButton(visible: $queueVisible)
         }.font(.title3).labelStyle(.iconOnly)
     }
 
@@ -133,34 +135,6 @@ struct NowPlaying: View {
         case "one": return ("单曲循环", "repeat.1")
         case "shuffle": return ("随机播放", "shuffle")
         default: return ("顺序播放", "arrow.right")
-        }
-    }
-}
-
-struct QueueSheet: View {
-    @EnvironmentObject private var player: Player
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        let tracks = player.queue.ids().compactMap { player.indexed[$0] }
-        NavigationStack {
-            List(tracks) { track in
-                Button {
-                    player.start(track, in: tracks)
-                    dismiss()
-                } label: {
-                    HStack {
-                        Artwork(track: track).frame(width: 42)
-                        VStack(alignment: .leading) {
-                            Text(verbatim: track.title)
-                            Text(verbatim: track.artist).appFont(.caption).foregroundStyle(.secondary)
-                        }.lineLimit(1)
-                        Spacer()
-                        if player.current?.id == track.id { Image(systemName: "waveform") }
-                    }
-                }
-            }
-            .appNavigationTitle("播放队列 · \(tracks.count) 首").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("完成") { dismiss() } }
         }
     }
 }

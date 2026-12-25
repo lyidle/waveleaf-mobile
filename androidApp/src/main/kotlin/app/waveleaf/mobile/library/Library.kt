@@ -18,7 +18,7 @@ import app.waveleaf.mobile.ui.*
 import kotlinx.coroutines.*
 
 @Composable
-fun Library(vm: MusicModel) {
+fun Library(vm: MusicModel, openQueue: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf(Section.Songs) }
     var group by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable { mutableStateOf(false) }
@@ -46,7 +46,9 @@ fun Library(vm: MusicModel) {
             Section.Folders -> folder?.title ?: "文件夹"
             else -> group
         }
-    BackHandler(search || group.isNotEmpty() || selected != Section.Songs) {
+    BackHandler(
+        !LocalQueueOpen.current && (search || group.isNotEmpty() || selected != Section.Songs)
+    ) {
         when {
             search -> {
                 search = false
@@ -56,127 +58,116 @@ fun Library(vm: MusicModel) {
             else -> open(Section.Songs)
         }
     }
-    Box(Modifier.fillMaxSize()) {
-        Column {
-            val buttons: @Composable RowScope.() -> Unit = {
-                Action(if (search) Symbol.Close else Symbol.Search, if (search) "取消搜索" else "搜索") {
-                    search = !search
-                    if (!search) query = ""
-                }
-                if (current != null)
-                    Action(Symbol.Add, "添加歌曲") { sheet = LibrarySheet.Choose(current) }
-                else Action(Symbol.Add, "添加音乐", !vm.loading) { sheet = LibrarySheet.Import }
-                if (group.isEmpty()) Action(Symbol.Settings, "设置") { vm.page = Page.Settings }
+    Column(Modifier.fillMaxSize()) {
+        val buttons: @Composable RowScope.() -> Unit = {
+            Action(if (search) Symbol.Close else Symbol.Search, if (search) "取消搜索" else "搜索") {
+                search = !search
+                if (!search) query = ""
             }
-            if (group.isEmpty())
-                LibraryHeading("音乐库", "浏览音乐分类", { sheet = LibrarySheet.Browse }, buttons)
-            else TitleBar(detailTitle, { open(selected) }, buttons)
-            AnimatedVisibility(search) {
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) {
-                    FilterField(
-                        query,
-                        when {
-                            group.isNotEmpty() -> "搜索歌曲、专辑或歌手"
-                            selected == Section.Playlists -> "搜索歌单"
-                            selected == Section.Folders -> "搜索文件夹"
-                            else -> "搜索歌曲、专辑或歌手"
-                        },
-                    ) {
-                        query = it.take(160)
-                    }
-                }
-            }
-            if (group.isEmpty()) Sections(selected) { open(it) }
-            if (vm.loading || vm.exporting) LinearProgressIndicator(Modifier.fillMaxWidth())
-            AnimatedContent(selected to group, Modifier.weight(1f), label = "音乐分类") { (tab, key) ->
-                val list =
-                    if (tab == Section.Playlists) vm.lists.entries.find { it.id == key } else null
-                if (tab == Section.Folders && key.isEmpty()) {
-                    FolderList(vm.folders, query, { if (!vm.loading) directory.launch(null) }) {
-                        open(tab, it)
-                    }
-                } else if (tab == Section.Playlists && key.isEmpty()) {
-                    Playlists(
-                        vm.lists.entries,
-                        query,
-                        { sheet = LibrarySheet.Name(null) },
-                        { open(tab, it.id) },
-                        { sheet = LibrarySheet.Name(it) },
-                        { sheet = LibrarySheet.Delete(it) },
-                    )
-                } else {
-                    val source =
-                        remember(vm.songs, vm.history, list, tab, key, vm.folders) {
-                            when (tab) {
-                                Section.Folders ->
-                                    vm.folders
-                                        .firstOrNull { it.key == key }
-                                        ?.ids
-                                        .orEmpty()
-                                        .mapNotNull { vm.byId[it] }
-                                Section.Recent -> vm.history.mapNotNull { vm.byId[it.id] }
-                                Section.Playlists -> list?.ids.orEmpty().mapNotNull { vm.byId[it] }
-                                else -> vm.songs
-                            }
-                        }
-                    val scope =
-                        when (tab) {
-                            Section.Favorites -> "favorites"
-                            Section.Albums -> "album"
-                            Section.Artists -> "artist"
-                            else -> "all"
-                        }
-                    val rows =
-                        selectedSongs(
-                            source,
-                            query,
-                            scope,
-                            if (tab == Section.Artists || tab == Section.Albums) key else "",
-                        )
+            if (current != null) Action(Symbol.Add, "添加歌曲") { sheet = LibrarySheet.Choose(current) }
+            else Action(Symbol.Add, "添加音乐", !vm.loading) { sheet = LibrarySheet.Import }
+            if (group.isEmpty()) Action(Symbol.Settings, "设置") { vm.page = Page.Settings }
+        }
+        if (group.isEmpty())
+            LibraryHeading("音乐库", "浏览音乐分类", { sheet = LibrarySheet.Browse }, buttons)
+        else TitleBar(detailTitle, { open(selected) }, buttons)
+        AnimatedVisibility(search) {
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) {
+                FilterField(
+                    query,
                     when {
-                        rows == null || rows.isEmpty() && vm.loading ->
-                            Spacer(Modifier.fillMaxSize())
-                        rows.isEmpty() ->
-                            EmptyLibrary(tab, query, vm.songs.isEmpty(), list != null) {
-                                when {
-                                    query.isNotEmpty() -> query = ""
-                                    vm.songs.isEmpty() -> sheet = LibrarySheet.Import
-                                    list != null -> sheet = LibrarySheet.Choose(list)
-                                    else -> open(Section.Songs)
-                                }
-                            }
-                        key.isBlank() && tab in listOf(Section.Albums, Section.Artists) ->
-                            CollectionGrid(rows, tab == Section.Artists) { open(tab, it) }
-                        else ->
-                            TrackList(
-                                vm,
-                                tab,
-                                rows,
-                                list,
-                                add = { sheet = LibrarySheet.Add(it) },
-                                remove = { sheet = LibrarySheet.Remove(it) },
-                                related = { sheet = LibrarySheet.Related(it) },
-                                pick = { sheet = LibrarySheet.Choose(it) },
-                            )
-                    }
+                        group.isNotEmpty() -> "搜索歌曲、专辑或歌手"
+                        selected == Section.Playlists -> "搜索歌单"
+                        selected == Section.Folders -> "搜索文件夹"
+                        else -> "搜索歌曲、专辑或歌手"
+                    },
+                ) {
+                    query = it.take(160)
                 }
             }
         }
-        val song = vm.now
-        if (song != null)
-            Box(
-                Modifier.align(Alignment.BottomCenter)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(
-                                androidx.compose.ui.graphics.Color.Transparent,
-                                MaterialTheme.colorScheme.background,
-                            )
-                        )
+        if (group.isEmpty()) Sections(selected) { open(it) }
+        if (vm.loading || vm.exporting) LinearProgressIndicator(Modifier.fillMaxWidth())
+        AnimatedContent(selected to group, Modifier.weight(1f), label = "音乐分类") { (tab, key) ->
+            val list =
+                if (tab == Section.Playlists) vm.lists.entries.find { it.id == key } else null
+            if (tab == Section.Folders && key.isEmpty()) {
+                FolderList(vm.folders, query, { if (!vm.loading) directory.launch(null) }) {
+                    open(tab, it)
+                }
+            } else if (tab == Section.Playlists && key.isEmpty()) {
+                Playlists(
+                    vm.lists.entries,
+                    query,
+                    { sheet = LibrarySheet.Name(null) },
+                    { open(tab, it.id) },
+                    { sheet = LibrarySheet.Name(it) },
+                    { sheet = LibrarySheet.Delete(it) },
+                )
+            } else {
+                val source =
+                    remember(vm.songs, vm.history, list, tab, key, vm.folders) {
+                        when (tab) {
+                            Section.Folders ->
+                                vm.folders
+                                    .firstOrNull { it.key == key }
+                                    ?.ids
+                                    .orEmpty()
+                                    .mapNotNull { vm.byId[it] }
+                            Section.Recent -> vm.history.mapNotNull { vm.byId[it.id] }
+                            Section.Playlists -> list?.ids.orEmpty().mapNotNull { vm.byId[it] }
+                            else -> vm.songs
+                        }
+                    }
+                val scope =
+                    when (tab) {
+                        Section.Favorites -> "favorites"
+                        Section.Albums -> "album"
+                        Section.Artists -> "artist"
+                        else -> "all"
+                    }
+                val rows =
+                    selectedSongs(
+                        source,
+                        query,
+                        scope,
+                        if (tab == Section.Artists || tab == Section.Albums) key else "",
                     )
-            ) {
-                MiniPlayer(song, vm) { sheet = LibrarySheet.Queue }
+                when {
+                    rows == null || rows.isEmpty() && vm.loading -> LoadingTracks()
+                    rows.isEmpty() ->
+                        EmptyLibrary(tab, query, vm.songs.isEmpty(), list != null) {
+                            when {
+                                query.isNotEmpty() -> query = ""
+                                vm.songs.isEmpty() -> sheet = LibrarySheet.Import
+                                list != null -> sheet = LibrarySheet.Choose(list)
+                                else -> open(Section.Songs)
+                            }
+                        }
+                    key.isBlank() && tab in listOf(Section.Albums, Section.Artists) ->
+                        CollectionGrid(rows, tab == Section.Artists) { open(tab, it) }
+                    else ->
+                        TrackList(
+                            vm,
+                            tab,
+                            rows,
+                            list,
+                            add = { sheet = LibrarySheet.Add(it) },
+                            remove = { sheet = LibrarySheet.Remove(it) },
+                            related = { sheet = LibrarySheet.Related(it) },
+                            pick = { sheet = LibrarySheet.Choose(it) },
+                        )
+                }
             }
+        }
+        AnimatedVisibility(
+            vm.now != null,
+            Modifier.align(Alignment.CenterHorizontally),
+            enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
+            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom),
+        ) {
+            vm.now?.let { MiniPlayer(it, vm, openQueue) }
+        }
     }
     sheet?.let { active ->
         LibraryDialogs(

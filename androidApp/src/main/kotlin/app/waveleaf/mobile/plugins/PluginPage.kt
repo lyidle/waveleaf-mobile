@@ -69,7 +69,10 @@ fun PluginPage(back: () -> Unit, use: (Plugin) -> Unit, vm: Plugins = viewModel(
         AnimatedVisibility(vm.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         AnimatedContent(installed, Modifier.weight(1f), label = "插件列表") { tab ->
             val entries = remember(vm.revision, query, tab) { vm.center.browse(tab, query) }
+            val scroll = rememberLazyListState()
             LazyColumn(
+                modifier = Modifier.fillMaxSize().edgeScrollbar(scroll),
+                state = scroll,
                 contentPadding = PaddingValues(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

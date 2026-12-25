@@ -3,8 +3,10 @@ package app.waveleaf.mobile.ui
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -39,13 +41,22 @@ fun LibraryHeading(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text(
+                BasicText(
                     title,
                     Modifier.weight(1f, fill = false),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    style =
+                        MaterialTheme.typography.headlineSmall.copy(
+                            color = LocalContentColor.current,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    autoSize =
+                        TextAutoSize.StepBased(
+                            minFontSize = 15.sp,
+                            maxFontSize = 24.sp,
+                            stepSize = 1.sp,
+                        ),
                 )
                 Mark(Symbol.Down, MaterialTheme.colorScheme.onSurfaceVariant, 18)
             }

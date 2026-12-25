@@ -11,6 +11,7 @@ struct ListeningPanel: View {
     var body: some View {
         VStack(spacing: 12) {
             Segments("播放内容", [(false, "封面"), (true, "歌词")], selection: $showLyrics)
+                .padding(.trailing, 20)
             ZStack {
                 if !showLyrics {
                     GeometryReader { frame in
@@ -20,7 +21,7 @@ struct ListeningPanel: View {
                         }.buttonStyle(.plain).accessibilityLabel("查看歌词")
                             .id(track.id)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }.transition(.opacity)
+                    }.padding(.trailing, 20).transition(.opacity)
                 } else if player.readingLyrics {
                     ProgressView().accessibilityLabel("正在读取歌词")
                 } else if player.lyrics.lines.isEmpty {

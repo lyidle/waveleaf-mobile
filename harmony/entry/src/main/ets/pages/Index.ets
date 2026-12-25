@@ -1,13 +1,18 @@
 import { common } from '@kit.AbilityKit'
-import { Header, Action, EmptyState, Segmented } from '../common/Controls'
+import { Action, EmptyState } from '../common/Controls'
 import { atomicWrite } from '../common/Files'
 import { Track, importTracks, load, removeTrack, toggleFavorite } from '../music/Tracks'
 import { Collections } from '../music/Collections'
 import { TrackList } from '../music/TrackList'
+import { TrackSelection } from '../music/TrackSelection'
 import { session } from '../music/Session'
 import { listening, Playlist } from '../music/ListeningData'
 import { PlaylistEditor, Playlists } from '../music/Playlists'
 import { MiniPlayer } from '../music/MiniPlayer'
+import { LibraryToolbar } from '../music/LibraryToolbar'
+import { ExportPanel } from '../music/ExportPanel'
+import { QueueDrawer } from '../music/QueueDrawer'
+import { SongIndex, SongJump } from '../music/SongIndex'
 import { StatisticsPanel } from '../music/StatisticsPanel'
 
 @Entry
@@ -19,10 +24,17 @@ struct Index {
   private loaded: boolean = false
   @State count: number = 0
   @State filtered: Track[] = []
+  private songIndex = new SongIndex()
+  @State jumps: SongJump[] = []
+  @State selecting: boolean = false
+  @State marked: string[] = []
+  @State showQueue: boolean = false
   @State lists: Playlist[] = []
   @State tab: number = 0
   @State query: string = ''
   @State busy: boolean = false
+  @State exporting: boolean = false
+  @State cancelling: boolean = false
   @State compact: boolean = false
   @State detail: string = ''
   @State playlist: string = ''
@@ -63,7 +75,20 @@ struct Index {
   }
 
   onBackPress(): boolean {
-    if (!this.detail || this.editor) {
+    if (this.exporting) {
+      this.cancelling = true
+      return true
+    }
+    if (this.showQueue) {
+      this.showQueue = false
+      return true
+    }
+    if (this.selecting && !this.editor) {
+      this.selecting = false
+      this.marked = []
+      return true
+    }
+    if (!this.detail || this.editor || this.statistics) {
       return false
     }
     this.back()
@@ -110,6 +135,9 @@ struct Index {
   }
 
   private filter(): void {
+    this.selecting = false
+    this.marked = []
+    this.jumps = []
     if (this.playlist) {
       const item = listening.data.playlists.find((list: Playlist) => list.id === this.playlist)
       if (item) {
@@ -121,7 +149,9 @@ struct Index {
       return
     }
     if (this.detail) {
-      this.filtered = this.tracks.filter((row: Track) => (this.artist ? row.artist : row.album) === this.detail)
+      const members = this.tracks.filter((row: Track) => (this.artist ? row.artist : row.album) === this.detail)
+      this.filtered = this.songIndex.group(members)
+      this.jumps = this.songIndex.jumps
       return
     }
     const key = this.query.toLowerCase().trim()
@@ -131,10 +161,16 @@ struct Index {
       return
     }
     const rows = this.tab === 5 ? session.resolve(listening.recentKeys()) : this.tracks
-    this.filtered = rows.filter((row: Track) => {
+    const matches = rows.filter((row: Track) => {
       return (this.tab !== 3 || row.favorite) &&
         (!key || (row.title + ' ' + row.album + ' ' + row.artist).toLowerCase().includes(key))
     })
+    if (this.tab === 0 || this.tab === 3) {
+      this.filtered = this.songIndex.group(matches)
+      this.jumps = this.songIndex.jumps
+    } else {
+      this.filtered = matches
+    }
   }
 
   private show(name: string, artist: boolean): void {
@@ -143,8 +179,23 @@ struct Index {
     this.filter()
   }
 
+  private confirmExport(): void {
+    if (this.busy || this.exporting) {
+      return
+    }
+    this.getUIContext().showAlertDialog({
+      title: '导出音乐库资料',
+      message: '导出歌曲信息、收藏、歌单和已关联的歌词。压缩包不含音频、本机路径或设备权限。',
+      primaryButton: { value: '取消', action: () => {} },
+      secondaryButton: { value: '选择位置', action: () => {
+        this.cancelling = false
+        this.exporting = true
+      } }
+    })
+  }
+
   private async add(copy: boolean): Promise<void> {
-    if (this.busy) {
+    if (this.busy || this.exporting) {
       return
     }
     this.busy = true
@@ -213,7 +264,8 @@ struct Index {
   private actions(row: Track): MenuElement[] {
     const items: MenuElement[] = [
       { value: row.favorite ? '取消收藏' : '收藏', action: () => this.favorite(row) },
-      { value: '下一首播放', action: () => session.later(row) },
+      { value: '下一首播放', action: () => session.enqueue(row, true) },
+      { value: '加入队尾', action: () => session.enqueue(row, false) },
       { value: '加入歌单', action: () => this.edit('', [row]) }
     ]
     const id = this.playlist
@@ -243,42 +295,6 @@ struct Index {
   @Builder
   statisticsPanel() {
     StatisticsPanel({ close: () => this.statistics = false })
-  }
-
-  @Builder
-  tools() {
-    if (!this.compact) {
-      Row({ space: 6 }) {
-        Header({ title: '音乐库 · ' + this.count + ' 首', back: false, action: '统计',
-          tap: () => this.statistics = true }).layoutWeight(1)
-        Action({ text: '设置', tap: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' }) })
-      }.width('100%')
-    }
-    Row({ space: 8 }) {
-      Search({ value: this.query, placeholder: this.tab === 4 ? '搜索歌单' : '搜索歌曲、专辑或歌手' })
-        .textFont({ family: this.uiFont }).placeholderFont({ family: this.uiFont }).layoutWeight(1).height(42)
-        .onChange((value: string) => {
-          this.query = value
-          clearTimeout(this.pending)
-          this.pending = setTimeout(() => this.filter(), 150)
-        })
-      Button(this.busy ? '导入中…' : '导入').fontFamily(this.uiFont).fontColor($r('app.color.on_primary'))
-        .backgroundColor($r('app.color.primary')).fontSize(14).enabled(!this.busy)
-        .bindMenu([{ value: '引用原文件', action: () => this.add(false) },
-          { value: '保存离线副本', action: () => this.add(true) }])
-      if (this.compact) {
-        Action({ text: '统计', tap: () => this.statistics = true })
-        Action({ text: '设置', tap: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' }) })
-      }
-    }.width('100%')
-    Scroll() {
-      Column() {
-        Segmented({ names: ['歌曲', '专辑', '歌手', '收藏', '歌单', '最近'], selected: this.tab, change: (index: number) => {
-          this.tab = index
-          this.filter()
-        } })
-      }.width('100%').constraintSize({ minWidth: 304 })
-    }.width('100%').height(54).scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
   }
 
   @Builder
@@ -319,35 +335,78 @@ struct Index {
         Collections({ rows: this.filtered, artist: this.tab === 2, open: (name: string) => this.show(name, this.tab === 2) })
       }.layoutWeight(1)
     } else {
+      if (this.selecting) {
+        TrackSelection({ tracks: $filtered, keys: $marked, active: $selecting,
+          add: (rows: Track[]) => this.edit('', rows) })
+      } else {
       Row() {
         Action({ text: '播放全部', tap: () => session.start(this.filtered, this.filtered[0]) })
+        Action({ text: '批量操作', tap: () => { this.selecting = true } })
         Blank()
         Text((this.tab === 5 && !this.detail ? '最近播放 · ' : '') + this.filtered.length + ' 首')
           .fontFamily(this.uiFont).fontSize(14).fontColor($r('app.color.sub'))
-      }.width('100%')
+      }.width('100%').padding({ left: 14, right: 14 })
+      }
       Column() {
-        TrackList({ rows: this.filtered, contextKey: this.playlist || this.detail,
+        TrackList({ rows: $filtered, jumps: this.jumps, contextKey: this.playlist || this.detail,
+          selecting: this.selecting, marked: this.marked, toggleTrack: (row: Track) => {
+            this.marked = this.marked.includes(row.key) ?
+              this.marked.filter((key: string) => key !== row.key) : this.marked.concat([row.key])
+          },
           ordered: this.playlist.length > 0, actions: (row: Track) => this.actions(row) })
       }.layoutWeight(1)
     }
   }
 
-  build() {
+  @Builder
+  library() {
     Column({ space: this.compact ? 4 : 9 }) {
-      if (this.detail) {
-        this.heading()
-      } else {
-        this.tools()
-      }
+      Column() {
+        if (this.detail) {
+          this.heading()
+        } else {
+          LibraryToolbar({ count: this.count, compact: this.compact, busy: this.busy, tab: this.tab, query: this.query,
+            exportMusic: () => this.confirmExport(),
+            statistics: () => this.statistics = true, add: (copy: boolean) => this.add(copy),
+            search: (value: string) => {
+              this.query = value
+              clearTimeout(this.pending)
+              this.pending = setTimeout(() => this.filter(), 150)
+            },
+            change: (index: number) => {
+              this.tab = index
+              this.filter()
+            } })
+        }
+      }.width('100%').padding({ left: 14, right: 14 })
       Column({ space: 6 }) {
         this.results()
       }.width('100%').layoutWeight(1).enabled(!this.busy)
         .bindSheet($$this.statistics, this.statisticsPanel(), { height: SheetSize.LARGE, showClose: true })
       if (this.current && this.active.key) {
-        MiniPlayer({ track: this.active }).enabled(!this.busy)
+        Column() {
+          MiniPlayer({ track: this.active, openQueue: () => this.showQueue = true })
+        }.width('100%').padding({ left: 12, right: 12 }).enabled(!this.busy)
       }
-    }.width('100%').height('100%').padding(this.compact ? 8 : 14).backgroundColor($r('app.color.paper'))
+    }.width('100%').height('100%').padding({ top: this.compact ? 4 : 12, bottom: this.compact ? 4 : 10 })
+      .backgroundColor($r('app.color.paper'))
+      .enabled(!this.exporting).accessibilityLevel(this.exporting ? 'no-hide-descendants' : 'auto')
       .onAreaChange((_, area) => this.compact = Number(area.height) < 460)
       .bindSheet($$this.editor, this.editPanel(), { height: SheetSize.MEDIUM, showClose: true })
+  }
+
+  build() {
+    Stack() {
+      QueueDrawer({ open: $showQueue,
+        allowSwipe: this.current.length > 0 && !this.busy && !this.editor && !this.statistics && !this.exporting }) {
+        this.library()
+      }
+      if (this.exporting) {
+        ExportPanel({ cancelling: $cancelling, complete: (message: string) => {
+          this.exporting = false
+          this.toast(message)
+        } })
+      }
+    }.width('100%').height('100%')
   }
 }

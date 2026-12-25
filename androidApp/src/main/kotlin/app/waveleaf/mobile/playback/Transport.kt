@@ -133,24 +133,41 @@ class Transport(private val app: Application, private val notice: (String) -> Un
         c.play()
     }
 
-    fun queueNext(song: Song) {
-        if (song.id == current) return
-        paused?.let {
-            it.insertNext(song)
+    fun enqueue(song: Song, next: Boolean) {
+        if (song.id == current) {
+            notice("这首歌正在队列中")
+            return
+        }
+        val dormant = paused
+        if (dormant != null) {
+            dormant.enqueue(song, next)
             syncPaused()
-            notice("已设为下一首")
+        } else {
+            val c = player ?: return
+            val old = ids.indexOf(song.id)
+            val destination =
+                if (next && ids.isNotEmpty()) c.currentMediaItemIndex + 1 else ids.size
+            if (old < 0) c.addMediaItem(destination, song.item())
+            else c.moveMediaItem(old, if (old < destination) destination - 1 else destination)
+        }
+        notice(if (next) "已设为下一首" else "已加入队尾")
+    }
+
+    fun append(songs: List<Song>) {
+        val tail = songs.filterNot { it.id == current }.distinctBy { it.id }
+        if (tail.isEmpty()) {
+            notice("这首歌正在队列中")
             return
         }
-        if (ids.isEmpty()) {
-            start(listOf(song), song)
-            return
+        val dormant = paused
+        if (dormant != null) {
+            dormant.append(tail)
+            syncPaused()
+        } else {
+            val controller = player ?: return
+            controller.appendTracks(tail)
         }
-        val c = player ?: return
-        val old = ids.indexOf(song.id)
-        val destination = c.currentMediaItemIndex + 1
-        if (old < 0) c.addMediaItem(destination, song.item())
-        else c.moveMediaItem(old, if (old < destination) destination - 1 else destination)
-        notice("已设为下一首")
+        notice("已加入队尾")
     }
 
     fun remove(id: String) {

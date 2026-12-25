@@ -24,6 +24,19 @@ extension Player {
         choose(track.id, autoplay: true)
     }
 
+    func removeFromQueue(_ id: String) {
+        let wasCurrent = current?.id == id
+        queue.remove(id: id)
+        if wasCurrent {
+            choose(queue.current, autoplay: playing)
+            // A prepared item is already persisted by choose. Empty or unavailable queues still need saving.
+            if engine.currentItem != nil { return }
+        } else {
+            objectWillChange.send()
+        }
+        save()
+    }
+
     func choose(_ id: String, autoplay: Bool, at position: Int64 = 0) {
         engine.pause()
         visit = PlayVisit()
@@ -108,9 +121,17 @@ extension Player {
         if queue.setMode(value: mode) { objectWillChange.send(); save() }
     }
 
-    func later(_ track: Track) {
-        queue.insertNext(id: track.id)
+    func enqueue(_ track: Track, next: Bool) {
+        if next { queue.insertNext(id: track.id) } else { queue.append(id: track.id) }
         if current == nil { current = track; readLyrics() }
+        objectWillChange.send()
+        save()
+    }
+
+    func append(_ tracks: [Track]) {
+        guard let first = tracks.first else { return }
+        queue.appendAll(ids: tracks.map(\.id))
+        if current == nil { current = first; readLyrics() }
         objectWillChange.send()
         save()
     }

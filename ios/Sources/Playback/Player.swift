@@ -147,9 +147,7 @@ final class Player: ObservableObject {
                 try await files.write(next)
                 index(next)
                 if remove {
-                    queue.remove(id: track.id)
-                    if current?.id == track.id { choose(queue.current, autoplay: playing) }
-                    save()
+                    removeFromQueue(track.id)
                     if let id = track.syncId { await updateListening(.forgetTrack(id)) }
                     await files.detach(track.id)
                 } else if current?.id == track.id { current = indexed[track.id] }

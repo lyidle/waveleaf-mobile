@@ -105,7 +105,12 @@ internal fun CategorySheet(
         dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        val scroll = rememberLazyListState()
+        LazyColumn(
+            Modifier.fillMaxWidth().edgeScrollbar(scroll),
+            state = scroll,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        ) {
             item {
                 Text(
                     "音乐库",

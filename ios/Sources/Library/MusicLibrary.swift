@@ -27,9 +27,12 @@ struct MusicLibrary: View {
     @State private var scope = Scope.all
     @State private var query = ""
     @State private var importing = false
+    @State private var exporting = false
     @State private var statistics = false
+    @State private var queueVisible = false
+    @State private var browsing = false
     @State private var detail: CollectionDetail?
-    @State private var filtered = [Track]()
+    @StateObject private var songs = SongListModel()
     @State private var groups = [String]()
     @State private var covers = [String: [Track]]()
 
@@ -47,12 +50,18 @@ struct MusicLibrary: View {
             }
             .appNavigationTitle("音乐库 · \(player.tracks.count) 首")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear { browsing = true }
+            .onDisappear { browsing = false }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: scope == .playlists ? "搜索歌单" : "搜索歌曲、歌手或专辑")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button { statistics = true } label: { Label("收听统计", systemImage: "chart.bar") }
-                        .disabled(!player.ready)
+                    Menu {
+                        Button { statistics = true } label: { Label("收听统计", systemImage: "chart.bar") }
+                        Button { exporting = true } label: { Label("导出音乐库资料", systemImage: "square.and.arrow.up") }
+                            .disabled(player.loading)
+                    } label: { Label("音乐库", systemImage: "music.note.list") }
+                    .disabled(!player.ready)
                 }
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
                     NavigationLink { SettingsScreen() } label: { Label("设置", systemImage: "gearshape") }
@@ -60,7 +69,7 @@ struct MusicLibrary: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if let current = player.current { MiniPlayer(track: current) }
+                if let current = player.current { MiniPlayer(track: current, queueVisible: $queueVisible) }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
                 switch result {
@@ -69,6 +78,7 @@ struct MusicLibrary: View {
                 }
             }
         }
+        .queueDrawer(visible: $queueVisible, enabled: browsing && player.current != nil)
         .onChange(of: scope) { _ in refresh() }
         .onReceive(player.$listening) { data in
             if scope == .recent { refresh(player.resolve(data.recent.map(\.trackId))) }
@@ -86,30 +96,37 @@ struct MusicLibrary: View {
         }
         .fullScreenCover(isPresented: $player.miniSheet) { NowPlaying() }
         .sheet(isPresented: $statistics) { StatisticsSheet() }
+        .modifier(LibraryExport(
+            confirming: $exporting, notice: $player.error, error: $player.error, title: "导出音乐库资料",
+            detail: "导出歌曲信息、收藏、歌单和已关联的歌词。压缩包不含音频、本机路径或设备权限。",
+            prepare: { try await player.files.exportLibrary(tracks: player.tracks) },
+            success: { _ in "已导出歌单、收藏和歌词" }
+        ))
         .report($player.error)
     }
 
     private func refresh(_ list: [Track]? = nil) {
-        if scope == .playlists { return }
+        if scope == .playlists { songs.update([]); return }
         let tracks = list ?? (scope == .recent ? player.resolve(player.listening.recent.map(\.trackId)) : player.tracks)
         if (scope == .all || scope == .recent) && query.isEmpty {
-            filtered = tracks
+            songs.update(tracks, indexed: scope == .all)
             groups = []
             covers = [:]
             return
         }
-        let songs = Music.shared.select(songs: tracks.map(\.song), query: query, scope: scope.key, group: "")
-        let ids = Set(songs.map(\.id))
-        filtered = tracks.filter { ids.contains($0.id) }
+        let selection = Music.shared.select(songs: tracks.map(\.song), query: query, scope: scope.key, group: "")
+        let ids = Set(selection.map(\.id))
+        let matches = tracks.filter { ids.contains($0.id) }
+        songs.update(matches, indexed: scope == .all || scope == .favorites)
         var candidates = [String: [Track]]()
         if scope == .artist || scope == .album {
-            for track in filtered {
+            for track in matches {
                 let name = scope == .artist ? track.artist : track.album
                 if candidates[name, default: []].count < 4 { candidates[name, default: []].append(track) }
             }
         }
         covers = candidates
-        groups = scope == .artist || scope == .album ? Music.shared.group(songs: songs, byArtist: scope == .artist) : []
+        groups = scope == .artist || scope == .album ? Music.shared.group(songs: selection, byArtist: scope == .artist) : []
     }
 
     @ViewBuilder private var library: some View {
@@ -120,9 +137,9 @@ struct MusicLibrary: View {
                 EmptyState(symbol: "waveform", title: "听听本地音乐", detail: "选择音频文件即可播放，音乐保留在原位置。")
                 Button("导入音乐") { importing = true }.buttonStyle(.borderedProminent)
             }
-        } else if scope == .recent && filtered.isEmpty && query.isEmpty {
+        } else if scope == .recent && songs.rows.isEmpty && query.isEmpty {
             EmptyState(symbol: "clock", title: "最近播放", detail: "播放后会在这里保留最近的 100 首歌曲。")
-        } else if filtered.isEmpty {
+        } else if songs.rows.isEmpty {
             EmptyState(symbol: "music.note", title: scope == .favorites ? "还没有收藏" : "没有匹配的音乐",
                        detail: query.isEmpty ? "长按歌曲即可收藏。" : "试试其他关键词。")
         } else if scope == .artist || scope == .album {
@@ -141,11 +158,7 @@ struct MusicLibrary: View {
                 }.padding()
             }
         } else {
-            List {
-                if scope == .recent { Text("最近播放").appFont(.headline).listRowSeparator(.hidden) }
-                PlayAll(tracks: filtered)
-                ForEach(filtered) { track in TrackRow(track: track, list: filtered, detail: $detail) }
-            }.listStyle(.plain)
+            SongList(songs: songs, detail: $detail, recent: scope == .recent)
         }
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 struct MiniPlayer: View {
     @EnvironmentObject private var player: Player
     let track: Track
+    @Binding var queueVisible: Bool
 
     var body: some View {
         HStack {
@@ -20,7 +21,7 @@ struct MiniPlayer: View {
                 Label(player.playing ? "暂停" : "播放", systemImage: player.playing ? "pause.fill" : "play.fill")
                     .frame(width: 44, height: 44)
             }
-            QueueButton()
+            QueueButton(visible: $queueVisible)
         }
         .labelStyle(.iconOnly).padding(.horizontal, 16).padding(.vertical, 10)
         .overlay(alignment: .bottom) { MiniProgress(clock: player.clock, duration: track.duration) }
@@ -41,12 +42,11 @@ private struct MiniProgress: View {
 }
 
 struct QueueButton: View {
-    @State private var visible = false
+    @Binding var visible: Bool
 
     var body: some View {
-        Button { visible = true } label: {
+        Button { visible.toggle() } label: {
             Label("播放队列", systemImage: "list.bullet").frame(width: 44, height: 44)
         }
-        .sheet(isPresented: $visible) { QueueSheet().presentationDetents([.medium, .large]) }
     }
 }

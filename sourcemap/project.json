@@ -42,7 +42,7 @@
   "groups": [
     {
       "name": "共享业务",
-      "summary": "曲库筛选、歌单排序、播放队列、歌词时间轴、标签解析、配色插件",
+      "summary": "曲库筛选和分组、歌单排序、顺序与随机队列、歌词、标签和配色插件",
       "prefixes": [
         "shared/src/commonMain/"
       ]
@@ -60,7 +60,7 @@
     },
     {
       "name": "安卓应用",
-      "summary": "曲库与文件夹、歌单与收听统计、播放与歌词、变更记录和资料导出",
+      "summary": "首字母索引、歌曲多选、侧滑队列、歌单与统计、歌词和资料导出",
       "prefixes": [
         "androidApp/src/main/",
         "androidApp/build.gradle.kts"
@@ -68,7 +68,7 @@
     },
     {
       "name": "苹果应用",
-      "summary": "SwiftUI 界面、本地存储、文件处理和系统集成",
+      "summary": "SwiftUI 界面、本地存储、系统文件选择与 ZIP 导出",
       "prefixes": [
         "ios/Sources/",
         "ios/project.yml"
@@ -76,7 +76,7 @@
     },
     {
       "name": "鸿蒙应用",
-      "summary": "ArkUI 界面、生命周期、系统服务和原生接口",
+      "summary": "ArkUI 界面、生命周期、文件选择与 ZIP 导出、原生接口",
       "prefixes": [
         "harmony/entry/src/main/",
         "harmony/AppScope/"

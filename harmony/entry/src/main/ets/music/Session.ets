@@ -77,28 +77,48 @@ class Session {
     }
   }
 
-  later(track: Track): void {
-    this.queue.later(track)
+  playQueued(track: Track): void {
+    if (this.queue.select(track.key)) {
+      this.select()
+    }
+  }
+
+  enqueue(track: Track, next: boolean): void {
+    this.queue.enqueue(track, next)
     this.publish()
   }
 
-  drop(row: Track): void {
+  append(rows: Track[]): void {
+    this.queue.append(rows)
+    this.publish()
+  }
+
+  removeFromQueue(row: Track): void {
     const current = this.current()?.key === row.key
     if (current) {
       this.selection++
     }
     this.queue.remove(row)
-    this.tracks.delete(row.key)
     if (current) {
       if (this.playing && this.current()) {
         this.select()
       } else {
         this.output.release()
+        const next = this.current()
+        if (next) {
+          this.keys.describe(next).catch(() => {})
+        }
         this.state(false)
+        return
       }
     }
     this.savePosition()
     this.publish()
+  }
+
+  drop(row: Track): void {
+    this.removeFromQueue(row)
+    this.tracks.delete(row.key)
   }
 
   private command(op: string, time: number): void {

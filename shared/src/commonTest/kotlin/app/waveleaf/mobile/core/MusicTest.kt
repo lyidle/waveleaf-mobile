@@ -34,6 +34,57 @@ class MusicTest {
     }
 
     @Test
+    fun drawerSelectionAndRemovalKeepTheRestOfTheShuffleRun() {
+        val q = Queue()
+        val ids = listOf("a", "b", "c", "d", "e")
+        q.replace(ids, "a")
+        q.setMode("shuffle")
+        q.insertNext("d")
+        assertFalse(q.select("missing"))
+        assertTrue(q.select("b"))
+        assertEquals("a", q.advance(false, false))
+        assertEquals("b", q.advance(true, false))
+        q.remove("e")
+        assertEquals("b", q.current)
+        assertEquals("d", q.advance(true, true))
+        q.remove("d")
+        assertEquals("c", q.current)
+        assertEquals("b", q.advance(false, false))
+        assertEquals(listOf("a", "b", "c"), q.ids())
+    }
+
+    @Test
+    fun appendingMovesOneCopyToTheEndWithoutInterruptingTheCurrentSong() {
+        val q = Queue()
+        q.append("a")
+        q.append("b")
+        q.append("c")
+        q.append("b")
+        q.append("a")
+        q.append("")
+        assertEquals("a", q.current)
+        assertEquals(listOf("a", "c", "b"), q.ids())
+        q.setMode("shuffle")
+        q.append("d")
+        q.insertNext("b")
+        assertEquals("b", q.advance(true, true))
+        assertEquals("c", q.advance(true, true))
+        assertEquals("d", q.advance(true, true))
+    }
+
+    @Test
+    fun batchAppendPreservesOneCurrentAndTheDisplayOrder() {
+        val q = Queue()
+        q.appendAll(listOf("b", "a", "b", "", "c"))
+        assertEquals("b", q.current)
+        assertEquals(listOf("b", "a", "c"), q.ids())
+        q.setMode("shuffle")
+        q.appendAll(listOf("c", "d", "a", "b", "c"))
+        assertEquals(listOf("b", "c", "d", "a"), q.ids())
+        assertEquals(listOf("c", "d", "a"), List(3) { q.advance(true, true) })
+    }
+
+    @Test
     fun shuffleDoesNotRepeatAndCanGoBack() {
         val q = Queue()
         q.replace(listOf("a", "b", "c"), "a")

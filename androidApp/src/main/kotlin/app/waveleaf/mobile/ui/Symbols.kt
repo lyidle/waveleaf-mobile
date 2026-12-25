@@ -15,6 +15,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 enum class Symbol(val path: String) {
+    SelectRows("M3,6L5,8L9,4M3,16L5,18L9,14M12,6H21M12,16H21"),
+    Locate(
+        "M20,12A8,8 0 1,1 4,12A8,8 0 1,1 20,12M12,2V6M12,18V22M2,12H6M18,12H22M13.5,12A1.5,1.5 0 1,1 10.5,12A1.5,1.5 0 1,1 13.5,12"
+    ),
+    MinusCircle("M21,12A9,9 0 1,1 3,12A9,9 0 1,1 21,12M8,12H16"),
     Stats("M4,19V11M10,19V5M16,19V8M21,19V13"),
     PlusList("M3,6H20M3,12H12M3,18H10M17,12V21M13,16H21"),
     Disc("M21,12A9,9 0 1,1 3,12A9,9 0 1,1 21,12 M15,12A3,3 0 1,1 9,12A3,3 0 1,1 15,12 M7,9L9,7"),

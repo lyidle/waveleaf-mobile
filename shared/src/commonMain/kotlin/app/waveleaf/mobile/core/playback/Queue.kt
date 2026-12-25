@@ -21,11 +21,37 @@ class Queue {
     }
 
     fun replace(ids: List<String>, start: String): Boolean {
-        if (start.isEmpty() || start !in ids) return false
+        if (start.isBlank() || start !in ids) return false
         keys = ids.filter(String::isNotBlank).distinct()
         current = start
         reset()
         return true
+    }
+
+    /** A tap in the drawer changes the cursor, not the shuffled run. */
+    fun select(id: String): Boolean {
+        if (id !in keys) return false
+        if (mode == "shuffle" && current != id) {
+            if (played.size >= keys.size) played.removeAt(0)
+            played.add(current)
+            upcoming.removeAll { it == id }
+        }
+        current = id
+        return true
+    }
+
+    fun append(id: String) = appendAll(listOf(id))
+
+    /** Keep the active item, preserve the library order of the selection. */
+    fun appendAll(ids: List<String>) {
+        val tail = ids.filterTo(linkedSetOf()) { it.isNotBlank() && it != current }
+        if (tail.isEmpty()) return
+        keys = keys.filterNot { it in tail } + tail
+        if (current.isEmpty()) current = keys.first()
+        if (mode == "shuffle") {
+            upcoming.removeAll { it in tail }
+            upcoming.addAll(tail.filterNot { it == current })
+        }
     }
 
     fun insertNext(id: String) {
@@ -34,16 +60,23 @@ class Queue {
         next.add(next.indexOf(current) + 1, id)
         keys = next
         if (current.isEmpty()) current = id
-        upcoming.remove(id)
-        if (id != current) upcoming.add(0, id)
+        if (mode == "shuffle" && id != current) {
+            upcoming.removeAll { it == id }
+            upcoming.add(0, id)
+        }
     }
 
     fun remove(id: String) {
         val at = keys.indexOf(id)
         if (at < 0) return
         keys = keys.filterNot { it == id }
-        if (id == current) current = keys.getOrNull(at) ?: keys.firstOrNull().orEmpty()
-        reset()
+        played.removeAll { it == id }
+        upcoming.removeAll { it == id }
+        if (id == current) {
+            current =
+                if (mode == "shuffle" && upcoming.isNotEmpty()) upcoming.removeAt(0)
+                else keys.getOrNull(at) ?: keys.firstOrNull().orEmpty()
+        }
     }
 
     fun advance(forward: Boolean, ended: Boolean): String? {

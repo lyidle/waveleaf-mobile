@@ -48,7 +48,7 @@ struct LyricLines: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }.disabled(!lyrics.timed).id(index)
                     }
-                }.padding(.vertical, 40)
+                }.padding(.vertical, 40).padding(.trailing, 20)
             }
             .onAppear { fonts.restore(.lyrics) }
             .onReceive(clock.$position) { time in

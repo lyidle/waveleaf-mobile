@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import app.waveleaf.mobile.*
 import app.waveleaf.mobile.core.*
 import app.waveleaf.mobile.data.Playlist
-import app.waveleaf.mobile.playback.QueueSheet
 import app.waveleaf.mobile.ui.*
 
 /** One active modal. Replacing it also retires its selection and dismiss callback. */
@@ -23,8 +22,6 @@ internal sealed interface LibrarySheet {
     data object Export : LibrarySheet
 
     data object Import : LibrarySheet
-
-    data object Queue : LibrarySheet
 
     data class Add(val ids: List<String>) : LibrarySheet
 
@@ -119,7 +116,6 @@ internal fun LibraryDialogs(
                 }
             }
 
-        LibrarySheet.Queue -> QueueSheet(vm, dismiss)
         is LibrarySheet.Related -> {
             val (scope, value) = sheet.group
             val results = selectedSongs(vm.songs, "", scope, value).orEmpty()
@@ -129,7 +125,12 @@ internal fun LibraryDialogs(
                     Modifier.padding(horizontal = 22.dp),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+                val scroll = rememberLazyListState()
+                LazyColumn(
+                    Modifier.fillMaxWidth().edgeScrollbar(scroll),
+                    state = scroll,
+                    contentPadding = PaddingValues(12.dp),
+                ) {
                     items(results, key = Song::id) { song ->
                         BasicSong(
                             song,

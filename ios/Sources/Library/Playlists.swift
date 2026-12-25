@@ -72,6 +72,7 @@ private struct PlaylistDetail: View {
     @Environment(\.dismiss) private var dismiss
     let id: String
     @State private var editing = EditMode.inactive
+    @State private var selection = TrackSelection()
     @State private var renaming = false
     @State private var deleting = false
     @State private var name = ""
@@ -84,9 +85,10 @@ private struct PlaylistDetail: View {
                 if tracks.isEmpty {
                     EmptyState(symbol: "music.note", title: "歌单里还没有歌曲", detail: "在歌曲的更多操作中选择「加入歌单」。")
                 } else {
-                    PlayAll(tracks: tracks)
+                    if !selection.enabled { PlayAll(tracks: tracks, beginSelection: editing.isEditing ? nil : { selection.enabled = true }) }
                     ForEach(tracks) { track in
-                        TrackRow(track: track, list: tracks, detail: .constant(nil), showGroups: false, playlist: id)
+                        if selection.enabled { SelectableTrack(selection: $selection, track: track) }
+                        else { TrackRow(track: track, list: tracks, detail: .constant(nil), showGroups: false, playlist: id) }
                     }.onMove { indices, offset in
                         var ids = tracks.compactMap(\.syncId)
                         ids.move(fromOffsets: indices, toOffset: offset)
@@ -95,11 +97,15 @@ private struct PlaylistDetail: View {
                 }
             }.listStyle(.plain)
             .environment(\.editMode, $editing)
+            .onChange(of: list?.trackIds) { _ in selection = TrackSelection() }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if selection.enabled { SelectionBar(selection: $selection, tracks: tracks) }
+            }
             .appNavigationTitle(list?.name ?? "歌单").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) { Button("关闭") { dismiss() } }
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
-                    if tracks.count > 1 {
+                    if tracks.count > 1 && !selection.enabled {
                         Button(editing.isEditing ? "完成" : "排序") {
                             editing = editing.isEditing ? .inactive : .active
                         }

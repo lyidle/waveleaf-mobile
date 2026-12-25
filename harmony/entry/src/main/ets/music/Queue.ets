@@ -52,10 +52,32 @@ export class Queue {
     return true
   }
 
-  later(row: Track): void {
-    this.state.order = request('later', row.key).split('\n')
+  select(key: string): boolean {
+    if (request('select', key) !== '1') {
+      return false
+    }
+    this.state.current = key
+    this.state.position = 0
+    return true
+  }
+
+  enqueue(row: Track, next: boolean): void {
+    this.state.order = request(next ? 'later' : 'append', row.key).split('\n')
     if (!this.state.current) {
       this.state.current = row.key
+    }
+    this.persist()
+  }
+
+  append(rows: Track[]): void {
+    if (rows.length === 0) {
+      return
+    }
+    const keys = rows.map((row: Track) => row.key)
+    this.state.order = request('append', keys.join('\n')).split('\n')
+    if (!this.state.current) {
+      this.state.current = this.state.order[0]
+      this.state.position = 0
     }
     this.persist()
   }

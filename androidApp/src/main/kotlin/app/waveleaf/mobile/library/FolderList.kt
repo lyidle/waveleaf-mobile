@@ -25,9 +25,11 @@ internal fun FolderList(
         remember(folders, term) {
             folders.filter { it.title.contains(term.trim(), ignoreCase = true) }
         }
+    val scroll = rememberLazyListState()
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 110.dp),
+        Modifier.fillMaxSize().edgeScrollbar(scroll),
+        state = scroll,
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 14.dp),
     ) {
         item {
             TextButton(scan) {
